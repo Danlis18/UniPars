@@ -9,6 +9,10 @@ import { Empty, ErrorState, Loading, Modal, useToast } from "../../components/ui
 import { PageHeader, UrlTabs } from "../../components/PageHeader.jsx";
 import { DeadlineChip, KINDS, StatusChip, taskLabel } from "../tasks/shared.jsx";
 
+// Літера предмета й сталий колір, щоб предмети впізнавалися з першого погляду
+const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7) * 137 % 360;
+const mono = (name) => name.split(/\s+/).filter((w) => /^[А-ЯІЇЄҐA-Zа-яіїєґa-z]{3,}/.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join("") || name[0];
+
 function SubscribeButton({ subject }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -61,8 +65,11 @@ export function SubjectsPage() {
           {list.data.map((s) => (
             <li key={s.id}>
               <Link to={`/subjects/${s.slug}`} className="card p-4 flex flex-col gap-2 h-full hover:border-primary transition-colors">
-                <div className="font-semibold leading-snug break-words">{s.name}
-                  {s.is_elective && <span className="chip bg-sunken text-muted ml-1.5 align-middle">за вибором</span>}</div>
+                <div className="flex items-center gap-3">
+                  <span className="mono" style={{ "--h": hue(s.slug) }} aria-hidden>{mono(s.name)}</span>
+                  <div className="min-w-0 font-semibold leading-snug break-words">{s.name}
+                    {s.is_elective && <span className="chip bg-sunken text-muted ml-1.5 align-middle">за вибором</span>}</div>
+                </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted flex-1">
                   <span>{s.task_count} завдань</span><span>{s.example_count} прикладів</span><span>{s.question_count} питань</span>
                   {s.courses.length > 0 && <span>{s.courses.join(", ")} курс</span>}
@@ -151,7 +158,7 @@ function TaskSection({ subject, kind }) {
           {items.map((t) => (
             <li key={t.id}>
               <Link to={`/tasks/${t.id}`} className="card p-3 sm:p-4 flex items-start gap-3 hover:border-primary transition-colors">
-                <span className="w-11 h-11 rounded-xl bg-primary/10 text-primary grid place-items-center font-display text-lg shrink-0" aria-hidden>{t.number}</span>
+                <span className="num w-12 h-12 rounded-2xl text-primary grid place-items-center font-display text-lg shrink-0" aria-hidden>{t.number}</span>
                 <span className="flex-1 min-w-0">
                   {t.title.trim() !== taskLabel(t) && <span className="block text-xs text-muted">{taskLabel(t)}</span>}
                   <span className="block font-semibold leading-snug break-words">{t.title}</span>

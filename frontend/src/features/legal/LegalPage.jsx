@@ -276,7 +276,7 @@ export default function LegalPage({ kind }) {
     return () => { document.title = before; };
   }, [kind]);
   return (
-    <div className="min-h-dvh bg-bg">
+    <div className="min-h-dvh">
       <header className="border-b border-line">
         <div className="max-w-3xl mx-auto px-4 py-2 sm:h-16 flex flex-wrap items-center justify-between gap-x-4">
           <Link to="/" aria-label="UniPars — на головну"><Logo /></Link>

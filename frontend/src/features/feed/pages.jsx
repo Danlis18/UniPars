@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, ChevronRight, LayoutGrid, Sparkles } from "lucide-react";
+import { CalendarClock, ChevronRight, LayoutGrid, Search, Sparkles, Upload } from "lucide-react";
 import { api } from "../../lib/api.js";
 import { timeAgo } from "../../lib/format.js";
 import { useSession } from "../../app/session.jsx";
@@ -75,6 +75,20 @@ function Materials({ items }) {
   );
 }
 
+// Висота не залежить від даних — сторінка не стрибає під час завантаження
+function Hello() {
+  return (
+    <section className="hello" aria-labelledby="hello-h">
+      <h2 id="hello-h">Що сьогодні здаємо?</h2>
+      <div className="hello-links">
+        <Link to="/subjects"><Search size={17} aria-hidden /> Знайти приклад</Link>
+        <Link to="/submissions"><Upload size={17} aria-hidden /> Мої роботи</Link>
+      </div>
+      <img src="/landing/pars.webp" alt="" width="318" height="520" draggable="false" />
+    </section>
+  );
+}
+
 export function HomePage() {
   const { me, activeUniversityId } = useSession();
   const isXl = useMedia("(min-width: 1280px)");
@@ -85,6 +99,7 @@ export function HomePage() {
       <PageHeader title={first ? `Привіт, ${first}!` : "Головна"} subtitle="Дедлайни й нові приклади з ваших предметів"
         actions={<Link to="/subjects" className="btn-ghost h-9"><LayoutGrid size={16} /> <span className="hidden sm:inline">Предмети</span></Link>} />
       <div className="p-4 space-y-4">
+        <Hello />
         {home.isError ? <ErrorState error={home.error} onRetry={home.refetch} /> : (
           <>
             <Block id="dl-h" title="Найближчі дедлайни" icon={CalendarClock}>

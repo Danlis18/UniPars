@@ -14,10 +14,10 @@ export default function NotFoundPage() {
     return () => { m.remove(); document.title = before; };
   }, []);
   return (
-    <main className="min-h-dvh bg-bg text-ink grid place-items-center p-6 text-center">
+    <main className="min-h-dvh text-ink grid place-items-center p-6 text-center">
       <div className="space-y-4 max-w-md">
         <div className="flex justify-center"><Logo /></div>
-        <div className="font-display text-6xl text-primary">404</div>
+        <div className="font-display lost">404</div>
         <h1 className="font-display text-xl">Сторінку не знайдено</h1>
         <p className="text-muted">Можливо, її видалили або в адресі є помилка.</p>
         <Link to="/" className="btn-primary">На головну</Link>

@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Inbox, Loader2, X } from "lucide-react";
 import { colorFor, initials } from "../lib/format.js";
+import { LogoMark } from "./Logo.jsx";
 
 export function Avatar({ user, size = 40, ring = false }) {
   if (ring) {
@@ -33,8 +34,8 @@ export function Spinner({ className = "" }) {
 
 export function Loading({ label = "Завантаження…" }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-10 text-muted text-sm" role="status">
-      <Spinner /> {label}
+    <div className="flex flex-col items-center justify-center gap-3 py-14 text-muted text-sm" role="status">
+      <LogoMark size={48} animated={false} className="load-mark" /> {label}
     </div>
   );
 }
@@ -43,7 +44,7 @@ export function Skeleton({ rows = 3 }) {
   return (
     <div className="divide-y divide-line" aria-busy="true">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="flex gap-3 p-4 animate-pulse">
+        <div key={i} className="shimmer flex gap-3 p-4">
           <div className="w-10 h-10 rounded-full bg-sunken" />
           <div className="flex-1 space-y-2">
             <div className="h-3 w-1/3 rounded bg-sunken" />
@@ -59,7 +60,7 @@ export function Skeleton({ rows = 3 }) {
 export function Empty({ title = "Поки порожньо", children, icon: Icon = Inbox }) {
   return (
     <div className="text-center px-6 py-12">
-      <Icon className="mx-auto text-muted mb-3" size={32} />
+      <div className="empty-ic"><Icon size={34} aria-hidden /></div>
       <div className="font-display text-lg mb-1">{title}</div>
       {children && <div className="text-sm text-muted max-w-sm mx-auto">{children}</div>}
     </div>
@@ -139,7 +140,7 @@ export function UiProvider({ children }) {
         </Modal>
         <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 items-center" aria-live="polite">
           {toasts.map((t) => (
-            <div key={t.id} className={`px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium ${t.kind === "error" ? "bg-danger text-white" : "bg-primary text-on-primary"}`}>
+            <div key={t.id} className={`toast px-5 py-3 rounded-2xl shadow-lg text-sm font-medium ${t.kind === "error" ? "bg-danger text-white" : "bg-primary text-on-primary"}`}>
               {t.text}
             </div>
           ))}

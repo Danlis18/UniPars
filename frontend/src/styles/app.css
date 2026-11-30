@@ -1,0 +1,88 @@
+/* Вигляд застосунку: сяйво на тлі, об'ємні картки, пружні кнопки, поява по черзі.
+   Рухаються лише transform та opacity; безкінечних анімацій мало, щоб не гальмувало й не садило телефон. */
+:root { --card-a: rgb(255 255 255 / .95); --card-b: rgb(253 251 244 / .9); --edge: rgb(255 255 255 / .9); --lift: 0 1px 2px rgb(22 36 28 / .05), 0 10px 30px -18px rgb(22 36 28 / .28); --cta: linear-gradient(120deg, #10664a, #0b7a69 60%, #10664a); --cta-ink: #fff; --spring: cubic-bezier(.3, 1.7, .5, 1); }
+.dark { --card-a: rgb(26 37 31 / .94); --card-b: rgb(17 24 20 / .92); --edge: rgb(255 255 255 / .07); --lift: 0 14px 40px -22px rgb(0 0 0 / .9); --cta: linear-gradient(120deg, #5ff5dc, #bef248 60%, #5ff5dc); --cta-ink: #06251a; }
+
+body::before { content: ""; position: fixed; z-index: -1; inset: 0; pointer-events: none; background:
+  radial-gradient(60rem 42rem at 0% -8%, rgb(var(--glow) / .17), transparent 65%),
+  radial-gradient(52rem 40rem at 104% 18%, rgb(var(--lime) / .15), transparent 62%),
+  radial-gradient(60rem 40rem at 40% 112%, rgb(var(--teal) / .12), transparent 65%); }
+
+@media (max-width: 767px) { body::before { background:
+  radial-gradient(24rem 20rem at -10% 4%, rgb(var(--glow) / .15), transparent 70%),
+  radial-gradient(22rem 22rem at 112% 46%, rgb(var(--lime) / .1), transparent 70%),
+  radial-gradient(26rem 18rem at 30% 108%, rgb(var(--teal) / .12), transparent 70%); } }
+
+/* Картки */
+.card { border-radius: 24px; background: linear-gradient(165deg, var(--card-a), var(--card-b)); box-shadow: inset 0 1px 0 var(--edge), var(--lift); }
+a.card { transition: transform .3s var(--spring), border-color .2s, box-shadow .3s; }
+@media (hover: hover) { a.card:hover { transform: translateY(-4px); box-shadow: inset 0 1px 0 var(--edge), 0 26px 50px -26px rgb(var(--teal) / .6); } }
+a.card:active { transform: scale(.98); }
+
+/* Кнопки */
+.btn, .btn-primary, .btn-ghost, .btn-quiet, .btn-lime, .btn-accent, .icon-btn, .pill { transition: scale .28s var(--spring), background-color .2s, box-shadow .2s, opacity .2s; }
+.btn:active, .btn-primary:active, .btn-ghost:active, .btn-quiet:active, .btn-lime:active, .btn-accent:active, .icon-btn:active, .pill:active { scale: .94; }
+.btn-primary { color: var(--cta-ink); background: var(--cta) 0 0 / 200% 100%; box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), 0 10px 26px -12px rgb(var(--teal) / .8); transition: scale .28s var(--spring), background-position .6s ease, opacity .2s; }
+.btn-ghost { background-color: rgb(var(--surface) / .6); }
+.btn-accent { position: relative; overflow: hidden; }
+.btn-accent:not(:disabled)::after { content: ""; position: absolute; inset: -20% auto -20% 0; width: 40%; pointer-events: none; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .6), transparent); transform: translateX(-180%) skewX(-18deg); animation: glint 4.5s ease-in-out infinite 1.5s; }
+@keyframes glint { 0%, 55% { transform: translateX(-180%) skewX(-18deg); } 100% { transform: translateX(420%) skewX(-18deg); } }
+@media (hover: hover) { .btn-primary:hover { background-position: -100% 0; opacity: 1; } .btn:hover, .btn-primary:hover, .btn-accent:hover { scale: 1.03; } }
+.pill[aria-pressed="true"] { color: var(--cta-ink); background: var(--cta); border-color: transparent; }
+
+/* Вкладки: смужка виростає під активною */
+.tab[aria-selected="true"]::after { background: linear-gradient(90deg, rgb(var(--glow)), rgb(var(--lime))); animation: tab-grow .4s var(--spring); }
+@keyframes tab-grow { from { transform: translateX(-50%) scaleX(.2); opacity: .3; } }
+
+/* Списки з'являються по черзі — один раз, коли відкрито сторінку */
+.page-in ul > li { animation: item-in .5s cubic-bezier(.16, 1, .3, 1) backwards; }
+.page-in ul > li:nth-child(2) { animation-delay: .04s; } .page-in ul > li:nth-child(3) { animation-delay: .08s; } .page-in ul > li:nth-child(4) { animation-delay: .12s; } .page-in ul > li:nth-child(5) { animation-delay: .16s; } .page-in ul > li:nth-child(n+6) { animation-delay: .2s; }
+.page-in .prose-unipars li { animation: none; }
+@keyframes item-in { from { transform: translateY(18px) scale(.98); opacity: 0; } }
+
+/* Завантаження й порожні стани */
+.load-mark .logo-stroke { animation: load-draw 1.4s ease-in-out infinite; }
+@keyframes load-draw { 0% { stroke-dashoffset: 1; } 55%, 70% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -1; } }
+.shimmer { position: relative; overflow: hidden; }
+.shimmer::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 20%, rgb(var(--glow) / .16) 50%, transparent 80%); animation: shimmer 1.5s linear infinite; }
+@keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.empty-ic { width: 76px; height: 76px; margin: 0 auto 16px; display: grid; place-items: center; border-radius: 26px; color: rgb(var(--primary)); background: linear-gradient(140deg, rgb(var(--glow) / .28), rgb(var(--lime) / .24)); box-shadow: 0 18px 40px -18px rgb(var(--glow) / .9); animation: bob 4s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(-5px) rotate(-3deg); } to { transform: translateY(5px) rotate(3deg); } }
+.toast { animation: toast-in .5s var(--spring); }
+@keyframes toast-in { from { transform: translateY(30px) scale(.85); opacity: 0; } }
+
+/* Вікна */
+dialog.modal { border-radius: 28px; }
+dialog.modal::backdrop { background: rgb(4 14 9 / .6); animation: page-in .25s ease-out; }
+@media (min-width: 640px) { dialog.modal[open] { animation: modal-in .4s var(--spring); } }
+@keyframes modal-in { from { transform: translateY(18px) scale(.95); opacity: 0; } }
+@media (max-width: 639px) { dialog.modal { border-radius: 28px 28px 0 0; } dialog.modal > div > div:first-child { position: relative; } dialog.modal > div > div:first-child::before { content: ""; position: absolute; left: 50%; top: 7px; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: rgb(var(--muted) / .45); } }
+
+/* Нижнє меню телефона */
+.dock { background: rgb(var(--surface) / .86); backdrop-filter: blur(20px) saturate(170%); -webkit-backdrop-filter: blur(20px) saturate(170%); }
+.dock svg { transition: transform .35s var(--spring); } .dock a:active svg { transform: scale(.82); }
+.dock .active .dock-ic { background: linear-gradient(120deg, rgb(var(--glow)), rgb(var(--lime))); color: #06251a; box-shadow: 0 8px 20px -8px rgb(var(--glow)); animation: dock-pop .45s var(--spring); }
+@keyframes dock-pop { from { transform: scaleX(.5); opacity: .4; } }
+.menu-in > ul > li { animation: item-in .45s cubic-bezier(.16, 1, .3, 1) backwards; } .menu-in > ul > li:nth-child(n+3) { animation-delay: .05s; } .menu-in > ul > li:nth-child(n+6) { animation-delay: .1s; }
+
+/* Головна: привітальна панель */
+.hello { position: relative; overflow: hidden; min-height: 196px; padding: 22px; border-radius: 28px; color: #f1f8f3; background: radial-gradient(26rem 18rem at 0 0, #14c4a8a6, transparent 66%), radial-gradient(24rem 18rem at 100% 100%, #a3e63580, transparent 66%), #0c2219; box-shadow: 0 26px 60px -30px rgb(var(--teal) / .9); }
+.hello h2 { max-width: 60%; font: 700 clamp(21px, 5.6vw, 30px)/1.15 "Unbounded", sans-serif; text-wrap: balance; }
+.hello-links { position: relative; display: flex; flex-wrap: wrap; gap: 8px; max-width: 62%; margin-top: 18px; }
+.hello-links a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 15px; border-radius: 99px; font-size: 14px; font-weight: 600; background: #ffffff1f; border: 1px solid #ffffff2e; transition: scale .28s var(--spring), background-color .2s; }
+.hello-links a:first-child { color: #06251a; border-color: transparent; background: linear-gradient(100deg, #5ff5dc, #bef248); } .hello-links a:active { scale: .94; }
+.hello img { position: absolute; right: 6px; bottom: -74px; width: 147px; height: 240px; animation: hello-in .9s cubic-bezier(.2, 1.35, .4, 1) .1s backwards; }
+@keyframes hello-in { from { transform: translateY(90px); } }
+
+/* Предмети, завдання, гаманець */
+.mono { display: grid; place-items: center; flex: none; width: 50px; height: 50px; border-radius: 17px; font: 700 17px "Unbounded", sans-serif; color: #062018; background: linear-gradient(140deg, hsl(var(--h) 85% 80%), hsl(calc(var(--h) + 38) 78% 60%)); box-shadow: 0 12px 24px -12px hsl(var(--h) 80% 55%); }
+.num { background: linear-gradient(140deg, rgb(var(--glow) / .26), rgb(var(--lime) / .24)); }
+.wallet { position: relative; overflow: hidden; color: #f1f8f3; border-color: transparent; background: radial-gradient(20rem 14rem at 0 0, #14c4a8b3, transparent 70%), radial-gradient(18rem 14rem at 100% 100%, #a3e63580, transparent 70%), #0c2219; --muted: 190 214 201; --line: 76 110 94; --ink: 241 248 243; --surface: 18 44 33; --sunken: 26 60 46; --primary: 190 242 72; }
+.wallet .font-display { font-size: 60px; line-height: 1.05; background: linear-gradient(100deg, #5ff5dc, #bef248); -webkit-background-clip: text; background-clip: text; color: transparent; animation: item-in .7s var(--spring); }
+.plan { background: linear-gradient(165deg, var(--card-a), var(--card-b)) padding-box, linear-gradient(130deg, rgb(var(--glow)), rgb(var(--lime)), #ffb547) border-box; border: 1.5px solid transparent; }
+.bubble-in { animation: bubble .35s var(--spring); }
+@keyframes bubble { from { transform: translateY(10px) scale(.94); opacity: 0; } }
+.lost { font-size: clamp(96px, 28vw, 190px); line-height: 1; background: linear-gradient(110deg, #14c4a8, #8fcf1f); -webkit-background-clip: text; background-clip: text; color: transparent; animation: bob 5s ease-in-out infinite alternate; }
+.dark .lost { background-image: linear-gradient(110deg, #5ff5dc, #bef248); }
+
+@media (prefers-reduced-motion: reduce) { .empty-ic, .lost, .shimmer::after, .load-mark .logo-stroke, .btn-accent::after, .page-in ul > li { animation: none !important; } }
