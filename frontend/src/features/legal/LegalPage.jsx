@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Logo } from "../../components/Logo.jsx";
 import { api } from "../../lib/api.js";
+import { uah } from "../../lib/format.js";
 
 // Публічні сторінки (доступні без входу): потрібні для Google OAuth і для користувачів.
 const UPDATED = "15 листопада 2026";
@@ -151,7 +152,6 @@ function useLegalConfig() {
   return useQuery({ queryKey: ["config"], queryFn: () => api("/config"), staleTime: 300_000 });
 }
 
-const uah = (kop) => `${(kop / 100).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴`;
 
 // Реквізити продавця — з налаштувань сервера (LEGAL_*). Поки їх немає, справжня оплата вимкнена.
 export function Requisites({ legal }) {
