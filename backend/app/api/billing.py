@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.api.context import Ctx, ctx
 from app.core.deps import get_storage, get_store
+from app.core.limits import limit
 from app.services import billing as billing_service
 from app.services.billing import BillingService, RefundService
 from app.services.regeneration import RegenerationService
@@ -49,7 +50,7 @@ def balance(c: Ctx = Depends(ctx)):
     return BillingService(c.store, c.user.id).balance()
 
 
-@router.post("/billing/checkout", status_code=201)
+@router.post("/billing/checkout", status_code=201, dependencies=[limit("checkout")])
 def checkout(data: Checkout, c: Ctx = Depends(ctx)):
     return BillingService(c.store, c.user.id).checkout(data.kind, data.quantity)
 
@@ -77,7 +78,7 @@ async def monobank_webhook(request: Request, x_sign: str = Header(default="")):
     return {"ok": True}
 
 
-@router.post("/submissions/{submission_id}/regenerate", status_code=201)
+@router.post("/submissions/{submission_id}/regenerate", status_code=201, dependencies=[limit("regenerate")])
 def regenerate(submission_id: str, background: BackgroundTasks, data: RegenerateOptions | None = None, c: Ctx = Depends(ctx)):
     return RegenerationService(c.store, c.access).start(submission_id, {}, get_storage(), background)
 

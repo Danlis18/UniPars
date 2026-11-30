@@ -19,6 +19,8 @@ OLENA, MAKSYM, IRYNA, ANDRII, SOFIIA = (did(f"user:{n}") for n in ("olena", "mak
 
 @pytest.fixture(autouse=True)
 def fresh_store():
+    from app.core.limits import limiter
+    limiter.reset()
     return reset_demo_store()
 
 

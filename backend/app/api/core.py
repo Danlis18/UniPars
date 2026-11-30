@@ -11,6 +11,7 @@ from app.api.context import Ctx, ctx
 from app.core.auth import university_header
 from app.core.config import get_settings
 from app.core.deps import get_storage, get_store
+from app.core.limits import limit
 from app.schemas.content import JoinUniversity, ProfileUpdate, SubscriptionsSet
 from app.services import news as news_service
 from app.services import notifications
@@ -86,7 +87,7 @@ def me(c: Ctx = Depends(ctx)):
     return CatalogService(c.store, c.access).me()
 
 
-@router.patch("/me")
+@router.patch("/me", dependencies=[limit("profile")])
 def update_me(data: ProfileUpdate, c: Ctx = Depends(ctx)):
     return CatalogService(c.store, c.access).update_me(data)
 
@@ -101,7 +102,7 @@ def structure(university_id: str, c: Ctx = Depends(ctx)):
     return CatalogService(c.store, c.access).structure(university_id)
 
 
-@router.post("/universities/{university_id}/join")
+@router.post("/universities/{university_id}/join", dependencies=[limit("profile")])
 def join(university_id: str, data: JoinUniversity, c: Ctx = Depends(ctx)):
     return CatalogService(c.store, c.access).join(university_id, data)
 
@@ -112,7 +113,7 @@ def subjects(q: str | None = None, mine: bool = False, scope: str = Query("all",
     return CatalogService(c.store, c.access).subjects(uni, q, mine, scope)
 
 
-@router.post("/me/avatar")
+@router.post("/me/avatar", dependencies=[limit("avatar")])
 async def upload_avatar(file: UploadFile = File(...), c: Ctx = Depends(ctx)):
     data = await file.read(MAX_AVATAR_BYTES + 1)
     return await run_in_threadpool(set_avatar, c.store, c.user.id, data, get_storage())
@@ -137,12 +138,12 @@ def subject(key: str, c: Ctx = Depends(ctx), uni: str = Depends(university_heade
     return CatalogService(c.store, c.access).subject(uni, key)
 
 
-@router.post("/subjects/{subject_id}/subscribe")
+@router.post("/subjects/{subject_id}/subscribe", dependencies=[limit("profile")])
 def subscribe(subject_id: str, c: Ctx = Depends(ctx)):
     return CatalogService(c.store, c.access).toggle_subscription(subject_id)
 
 
-@router.put("/me/subscriptions")
+@router.put("/me/subscriptions", dependencies=[limit("profile")])
 def set_subscriptions(data: SubscriptionsSet, c: Ctx = Depends(ctx), uni: str = Depends(university_header)):
     return CatalogService(c.store, c.access).set_subscriptions(uni, data.subject_ids)
 

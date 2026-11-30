@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import threading
+import time
 import uuid
 from contextlib import asynccontextmanager
 
@@ -59,11 +61,24 @@ for r in (core.router, posts.router, tasks.router, billing.router, social.router
     app.include_router(r, prefix="/api")
 
 
+DEEP_CACHE_SECONDS = 10
+_deep_lock = threading.Lock()
+_deep: dict = {"until": float("-inf"), "out": {}}
+
+
 @app.get("/api/health")
 def health(deep: bool = False):
     """deep=1 — перевірка з'єднання з базою та Supabase Auth (без розкриття секретів)."""
     if not deep:
         return {"ok": True}
+    # ~30 запитів до бази без входу: відповідь кешується, а одночасні запити чекають одну перевірку
+    with _deep_lock:
+        if time.monotonic() >= _deep["until"]:
+            _deep.update(out=_deep_health(), until=time.monotonic() + DEEP_CACHE_SECONDS)
+        return _deep["out"]
+
+
+def _deep_health() -> dict:
     s = get_settings()
     out: dict = {"ok": True, "mode": s.app_mode, "ai_enabled": s.ai_enabled, "cors_origins": s.cors_origins,
                  "payment_provider": s.payment_provider, "legal_ready": s.legal_ready,

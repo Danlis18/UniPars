@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 
 from app.api.context import Ctx, ctx
 from app.core.auth import university_header
+from app.core.limits import limit
 from app.services.social import SocialService
 
 router = APIRouter()
@@ -22,7 +23,7 @@ def profile(user_id: str, c: Ctx = Depends(ctx)):
     return SocialService(c.store, c.access).profile(user_id)
 
 
-@router.post("/users/{user_id}/follow")
+@router.post("/users/{user_id}/follow", dependencies=[limit("follow")])
 def follow(user_id: str, c: Ctx = Depends(ctx)):
     return SocialService(c.store, c.access).toggle_follow(user_id)
 
