@@ -55,8 +55,8 @@ def test_checkout_gives_code_and_prefilled_jar_link(client, mono):
     assert p["jar_card"] == "5375 4141 0000 1234"
     assert 4601 <= p["amount_kop"] <= 4699  # на кілька копійок менше за ціну — унікальний «підпис» оплати
     assert p["jar_url"] == jar.pay_url(p["amount_kop"], p["code"]) and p["jar_url"].endswith(f"&t={p['code']}")
-    others = {checkout(client)["amount_kop"] for _ in range(5)}
-    assert p["amount_kop"] not in others and len(others) == 5  # у неоплачених рахунків суми не повторюються
+    assert checkout(client)["id"] == p["id"]  # повторне «Купити» — той самий рахунок
+    assert checkout(client, quantity=2)["id"] != p["id"]
 
 
 def test_transfer_with_code_credits_once(client, mono, monkeypatch):
@@ -135,7 +135,7 @@ def test_code_recognition(comment, code):
 
 def test_card_transfer_without_comment_matched_by_exact_amount(client, mono):
     p = checkout(client)
-    other = checkout(client)
+    other = checkout(client, quantity=2)
     mono.add(p["amount_kop"], "", tid="privat")  # переказ з іншого банку: коментар не дійшов
     client.get(f"/api/billing/payments/{p['id']}", headers=as_user(OLENA))
     assert client.get(f"/api/billing/payments/{p['id']}", headers=as_user(OLENA)).json()["status"] == "success"
@@ -173,3 +173,83 @@ def test_first_statement_read_right_after_server_start(client, mono, monkeypatch
     p = checkout(client)
     mono.add(p["amount_kop"], p["code"])
     assert client.get(f"/api/billing/payments/{p['id']}", headers=as_user(OLENA)).json()["status"] == "success"
+
+
+# ---------- Суми для оплати під час піку ----------
+def _store():
+    from app.core.deps import get_store
+    return get_store()
+
+
+def invoice(amount, hours_ago=0.0, user="u", status="created", kind="single"):
+    from datetime import datetime, timedelta, timezone
+    return _store().insert("payments", {
+        "user_id": user, "kind": kind, "quantity": 1, "amount_kop": amount, "provider": "jar", "status": status,
+        "invoice_id": f"UP-{amount}-{user}", "applied_at": None,
+        "created_at": (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).isoformat()})
+
+
+def test_hundred_open_invoices_do_not_stop_sales(client, mono):
+    for k in range(1, 100):
+        invoice(4700 - k, user=f"u{k}")
+    assert 4501 <= checkout(client)["amount_kop"] <= 4600  # друга сотня сум
+
+
+def test_reuses_only_the_oldest_amount_older_than_a_day(client, mono):
+    for k in range(1, 200):
+        invoice(4700 - k, hours_ago=60 if k == 77 else 30, user=f"u{k}")
+    assert checkout(client)["amount_kop"] == 4700 - 77
+
+
+def test_no_amount_is_reassigned_within_a_day(client, mono):
+    for k in range(1, 200):
+        invoice(4700 - k, hours_ago=23, user=f"u{k}")
+    assert client.post("/api/billing/checkout", headers=as_user(OLENA), json={"kind": "single"}).status_code == 503
+
+
+def test_transfer_for_a_reused_amount_is_never_guessed(client, mono):
+    for k in range(1, 200):
+        invoice(4700 - k, hours_ago=60 if k == 77 else 30, user=f"u{k}")
+    p = checkout(client)
+    mono.add(p["amount_kop"], "", tid="late")  # чий переказ — старого власника суми чи нового?
+    jar.sync(_store())
+    assert client.get("/api/billing", headers=as_user(OLENA)).json()["credits"] == 0
+    mono.add(p["amount_kop"], p["code"], tid="code")  # з кодом сумнівів немає
+    jar._last_fetch = float("-inf")
+    jar.sync(_store())
+    assert client.get("/api/billing", headers=as_user(OLENA)).json()["credits"] == 1
+
+
+def test_paid_failed_and_foreign_invoices_are_not_reused(client, mono):
+    p = checkout(client)
+    _store().update("payments", {"id": p["id"]}, {"status": "success"})
+    q = checkout(client)
+    assert q["id"] != p["id"]
+    _store().update("payments", {"id": q["id"]}, {"status": "expired"})
+    assert checkout(client)["id"] not in (p["id"], q["id"])
+    r = client.post("/api/billing/checkout", headers=as_user(TARAS), json={"kind": "single"}).json()
+    assert r["amount_kop"] not in (checkout(client)["amount_kop"], q["amount_kop"])
+
+
+def test_price_change_makes_a_new_invoice(client, mono, monkeypatch):
+    p = checkout(client)
+    st = dataclasses.replace(jar.get_settings(), price_single_kop=5700)
+    for mod in (config, billing, jar):
+        monkeypatch.setattr(mod, "get_settings", lambda: st)
+    q = checkout(client)
+    assert q["id"] != p["id"] and 5601 <= q["amount_kop"] <= 5699
+
+
+def test_parallel_checkouts_get_different_amounts(client, mono, monkeypatch):
+    import threading
+    s, real = _store(), jar.unique_amount
+    monkeypatch.setattr(jar, "unique_amount", lambda *a: (real(*a), time.sleep(0.005))[0])
+    monkeypatch.setattr(jar.secrets, "choice", lambda xs: xs[0])  # без блокування всі отримали б однакову суму
+    svc = [billing.BillingService(s, f"user{i}") for i in range(20)]
+    codes = iter(f"UP-{i:05d}" for i in range(100))
+    monkeypatch.setattr(jar, "new_code", lambda _s: next(codes))
+    res = []
+    ts = [threading.Thread(target=lambda b=b: res.append(b.checkout("single")["amount_kop"])) for b in svc]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert len(res) == 20 == len(set(res))
