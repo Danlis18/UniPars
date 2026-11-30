@@ -7,7 +7,7 @@ import { timeAgo } from "../../lib/format.js";
 import { Avatar, Empty, ErrorState, Loading, Modal, useConfirm, useToast } from "../../components/ui.jsx";
 import { PageHeader } from "../../components/PageHeader.jsx";
 import Markdown from "../../components/Markdown.jsx";
-import { RegenerateDialog } from "../billing/pages.jsx";
+import { RegenerateDialog } from "../regeneration/RegenerateDialog.jsx";
 import { AuthorLine, DeadlineChip, FileRow, KINDS, StatusChip, SubmitDialog, deadlineInfo, taskLabel } from "./shared.jsx";
 
 function Section({ id, title, count, children, action }) {
