@@ -126,6 +126,7 @@ class TaskUpdate(BaseModel):
 class SubmissionReview(BaseModel):
     action: Literal["approve", "reject"]
     note: str | None = Field(default=None, max_length=2000)
+    use_as_condition: bool = False  # опис студента стає умовою завдання, якщо її ще немає
 
 
 class AssignMaterial(BaseModel):

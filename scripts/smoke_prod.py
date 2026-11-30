@@ -63,6 +63,8 @@ def main() -> int:
         missing.append("баланс із журналу (міграція 14)")
     if schema.get("subscriptions.canceled_at") != "ok":
         missing.append("повернення коштів (міграція 15)")
+    if schema.get("submissions.description") != "ok":
+        missing.append("опис роботи (міграція 20)")
     if schema.get("payments.provider_ref") != "ok":
         missing.append("оплата на Банку (міграція 17)")
     check(not missing, "міграції застосовані" + (f" — бракує: {', '.join(missing)}" if missing else f" ({schema})"))

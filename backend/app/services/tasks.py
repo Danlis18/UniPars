@@ -22,6 +22,7 @@ KINDS = {"lab": "Лабораторна робота", "practical": "Практ�
 STATUS_LABEL = {"pending": "На розгляді", "approved": "Опубліковано", "rejected": "Відхилено"}
 ANONYMOUS = {"id": None, "display_name": "Анонімний студент", "avatar_url": None}
 MAX_PENDING_PER_TASK = 3
+MAX_DESCRIPTION = 8000
 MAX_SUBMISSIONS_PER_HOUR = 10
 
 
@@ -87,7 +88,7 @@ class TaskService:
         out = {**file_out(r), "id": r["id"], "task_id": r["task_id"], "status": r["status"],
                "status_label": STATUS_LABEL[r["status"]], "created_at": r["created_at"], "published_at": r.get("published_at"),
                "download_count": r.get("download_count", 0), "author": author, "is_anonymous": anonymous,
-               "is_mine": mine}
+               "is_mine": mine, "description": r.get("description") or ""}
         if private:  # коментар для модератора й причина відхилення — лише автору й модерації
             out["comment"] = r.get("comment", "")
             out["review_note"] = r.get("review_note")
@@ -252,11 +253,14 @@ class TaskService:
 
     # ---------- Подання ----------
     def submit(self, task_id: str, file_name: str, content_type: str, data: bytes, comment: str, storage, max_mb: int,
-               anonymous: bool = False) -> Row:
+               anonymous: bool = False, description: str = "") -> Row:
         t = self._task(task_id)
         comment = (comment or "").strip()
         if len(comment) > 2000:
             raise HTTPException(400, "Коментар задовгий (до 2000 символів)")
+        description = (description or "").replace("\r\n", "\n").replace("\x00", "").strip()
+        if len(description) > MAX_DESCRIPTION:
+            raise HTTPException(400, f"Опис задовгий (до {MAX_DESCRIPTION} символів)")
         name, _ = validate_file(file_name, content_type, data, max_mb)
         mine = self.s.select("submissions", [("author_id", "eq", self.a.user_id)])
         if sum(1 for r in mine if r["task_id"] == task_id and r["status"] == "pending") >= MAX_PENDING_PER_TASK:
@@ -274,6 +278,8 @@ class TaskService:
         }
         if anonymous:  # колонка з міграції 12; звичайні подання працюють і без неї
             row["is_anonymous"] = True
+        if description:  # колонка з міграції 20
+            row["description"] = description
         row = self.s.insert("submissions", row)
         return self._sub_out(row, self._people({self.a.user_id}), private=True)
 
@@ -318,7 +324,7 @@ class TaskService:
                              order="created_at", desc=status != "pending", limit=200)
         return self._with_context(rows, private=True)
 
-    def review(self, submission_id: str, action: str, note: str | None) -> Row:
+    def review(self, submission_id: str, action: str, note: str | None, use_as_condition: bool = False) -> Row:
         r = self.s.get("submissions", id=submission_id)
         if not r:
             raise HTTPException(404, "Подання не знайдено")
@@ -332,6 +338,9 @@ class TaskService:
             self.s.update("submissions", {"id": submission_id}, {
                 "status": "approved", "published_at": _now(), "review_note": None,
                 "reviewed_by": self.a.user_id, "reviewed_at": _now(), "updated_at": _now()})
+            # умову викладача не перезаписуємо: опис студента стає умовою, лише коли її ще немає
+            if use_as_condition and r.get("description") and t and not (t.get("description") or "").strip():
+                self.s.update("tasks", {"id": t["id"]}, {"description": r["description"], "updated_at": _now()})
             if r["author_id"] != self.a.user_id:
                 notify(self.s, r["author_id"], r["university_id"], "submission_approved",
                        "Вашу роботу опубліковано", f"{title}: «{r['file_name']}» тепер бачать інші студенти.", link)

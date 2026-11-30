@@ -28,6 +28,7 @@ test.describe("Навчальний посібник: завдання, пода
     await expect(dialog.getByText("Бази даних")).toBeVisible(); // предмет і завдання підставлено
     await dialog.locator("input[type=file]").setInputFiles(PDF(file));
     await dialog.getByLabel(/Коментар для модератора/).fill("Варіант 3");
+    await dialog.getByLabel(/Опис: що зробити/).fill("Як здавати: **у Moodle**");
     await dialog.getByRole("button", { name: "Надіслати на розгляд" }).click();
     await expect(page.getByText("Роботу надіслано на розгляд")).toBeVisible();
     await expect(page.getByText(`${file}.pdf`)).toBeVisible();
@@ -62,6 +63,8 @@ test.describe("Навчальний посібник: завдання, пода
     // Тепер приклад видно всім біля завдання
     await loginAs(page, request, "Максим", taskUrl);
     await expect(page.locator("section", { has: page.getByRole("heading", { name: /Приклади виконання/ }) }).getByText(`${file}.pdf`)).toBeVisible();
+    await page.getByText("Як виконувати і здавати").first().click();
+    await expect(page.locator("details strong", { hasText: "у Moodle" })).toBeVisible();
     await loginAs(page, request, "Олена", "/submissions");
     await expect(page.locator("#main li", { hasText: `${file}.pdf` }).getByText("Опубліковано")).toBeVisible();
   });

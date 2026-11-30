@@ -76,11 +76,12 @@ def task_file_link(file_id: str, download: bool = False, c: Ctx = Depends(ctx)):
 
 @router.post("/tasks/{task_id}/submissions", status_code=201, dependencies=[limit("submit")])
 async def submit(task_id: str, file: UploadFile = File(...), comment: str = Form(""), anonymous: bool = Form(False),
+                 description: str = Form(""),
                  c: Ctx = Depends(ctx)):
     data = await _read(file)
     # завантаження у Storage й записи в базу — у пулі потоків, щоб великий файл не зупиняв інших користувачів
     return await run_in_threadpool(svc(c).submit, task_id, file.filename or "file", file.content_type or "", data, comment,
-                                   get_storage(), get_settings().max_upload_mb, anonymous)
+                                   get_storage(), get_settings().max_upload_mb, anonymous, description)
 
 
 @router.get("/me/submissions")
@@ -105,7 +106,7 @@ def queue(status: Literal["pending", "approved", "rejected"] = "pending", c: Ctx
 
 @router.post("/moderation/submissions/{submission_id}")
 def review(submission_id: str, data: SubmissionReview, c: Ctx = Depends(ctx)):
-    return svc(c).review(submission_id, data.action, data.note)
+    return svc(c).review(submission_id, data.action, data.note, data.use_as_condition)
 
 
 @router.get("/moderation/unassigned")

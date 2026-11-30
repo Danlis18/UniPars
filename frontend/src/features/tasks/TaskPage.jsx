@@ -151,7 +151,12 @@ export default function TaskPage() {
           </label>
         </>
       )}>
-        {t.description ? <Markdown>{t.description}</Markdown> : <p className="text-sm text-muted">Умову ще не додано{t.can_manage ? " — натисніть ✎ угорі, щоб її заповнити." : "."}</p>}
+        {t.description ? <Markdown>{t.description}</Markdown> : (
+          <div className="rounded-2xl border border-dashed border-line p-4 text-sm text-muted">
+            <p>Опису ще немає: що зробити і як здавати.{t.can_manage ? "" : " Додайте його разом зі своєю роботою."}</p>
+            <button className="btn-ghost mt-3" onClick={() => (t.can_manage ? setEditing(true) : setSubmitting(true))}><Pencil size={15} aria-hidden /> Додати опис</button>
+          </div>
+        )}
         {t.files.length > 0 && (
           <div className="mt-3 space-y-2">
             {t.files.map((f) => (
@@ -175,6 +180,12 @@ export default function TaskPage() {
                     <AuthorLine author={e.author} />
                     <span aria-hidden>·</span><time dateTime={e.published_at} className="shrink-0">{timeAgo(e.published_at)}</time>
                   </span>
+                  {e.description && (
+                    <details className="mt-2 text-sm">
+                      <summary className="cursor-pointer text-xs font-semibold text-primary py-1">Як виконувати і здавати</summary>
+                      <div className="mt-1 rounded-xl bg-sunken px-3 py-1"><Markdown>{e.description}</Markdown></div>
+                    </details>
+                  )}
                   {e.format === "PDF" && (
                     <button type="button" className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline" onClick={() => setRegen(e)}>
                       <Wand2 size={14} aria-hidden /> Регенерувати звіт
