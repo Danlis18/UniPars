@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Eye, EyeOff, MailCheck, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase, supabaseUrl, supabaseAnonKey } from "../../lib/supabase.js";
+import { AuthStep, AuthSwitch } from "./AuthShell.jsx";
 import {
   authErrorText, emailError, emailSuggestion, normalizeEmail, passwordChecks, passwordScore, passwordValid,
 } from "./validation.js";
@@ -11,11 +12,14 @@ import {
 const OTP_LENGTH = Math.min(Math.max(Number(import.meta.env.VITE_OTP_LENGTH) || 6, 6), 10);
 const RESEND_SECONDS = 60;
 
-function Field({ id, label, error, children, hint }) {
+function Field({ id, label, error, children, below, hint }) {
   return (
     <div>
-      <label className="label" htmlFor={id}>{label}</label>
-      {children}
+      <div className="fld">
+        {children}
+        <label className="label" htmlFor={id}>{label}</label>
+      </div>
+      {below}
       {error ? <p id={`${id}-err`} className="mt-1 text-xs text-danger">{error}</p> : hint}
     </div>
   );
@@ -40,17 +44,17 @@ function EmailField({ value, onChange, touched, onBlur, autoFocus }) {
   );
 }
 
-function PasswordInput({ id, value, onChange, autoComplete, invalid, describedBy, autoFocus }) {
+function PasswordInput({ id, value, onChange, autoComplete, invalid, describedBy, autoFocus, onFocus }) {
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
       <input
-        id={id} type={show ? "text" : "password"} autoComplete={autoComplete} className={`input pr-10 ${invalid ? "!border-danger" : ""}`}
-        value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={invalid} aria-describedby={describedBy} autoFocus={autoFocus}
+        id={id} type={show ? "text" : "password"} autoComplete={autoComplete} className={`input !pr-14 ${invalid ? "!border-danger" : ""}`}
+        value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={invalid} aria-describedby={describedBy} autoFocus={autoFocus} placeholder=" " onFocus={onFocus}
       />
-      <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1 top-1 h-8 w-8 grid place-items-center rounded-lg text-muted hover:text-ink"
+      <button type="button" onClick={() => setShow((v) => !v)} className="absolute right-1.5 top-[7px] h-11 w-11 grid place-items-center rounded-lg text-muted hover:text-ink"
         aria-label={show ? "Сховати пароль" : "Показати пароль"} aria-pressed={show}>
-        {show ? <EyeOff size={16} /> : <Eye size={16} />}
+        {show ? <EyeOff size={20} /> : <Eye size={20} />}
       </button>
     </div>
   );
@@ -68,26 +72,33 @@ function NewPasswordField({ id = "l-pass", label = "Пароль", value, onChan
   const checks = passwordChecks(value, email);
   const score = passwordScore(value, email);
   const invalid = touched && !passwordValid(value, email);
-  return (
-    <Field id={id} label={label}>
-      <PasswordInput id={id} value={value} onChange={onChange} autoComplete="new-password" invalid={invalid} describedBy={`${id}-rules`} />
-      <div className="mt-2 flex items-center gap-2" aria-hidden>
+  const [opened, setOpened] = useState(false); // вимоги показуємо, лише коли людина дійшла до пароля
+  const show = Boolean(opened || value || invalid);
+  const below = (
+    <div className={`auth-fold ${show ? "open" : ""}`}><div>
+      <div className="mt-2.5 flex items-center gap-2" aria-hidden>
         <div className="flex-1 grid grid-cols-4 gap-1">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className={`h-1 rounded-full transition-colors duration-300 ${score >= i ? STRENGTH[score].cls : "bg-line"}`} />
+            <div key={i} className={`h-1.5 rounded-full transition-colors duration-300 ${score >= i ? STRENGTH[score].cls : "bg-line"}`} />
           ))}
         </div>
-        <span className="text-xs text-muted w-20 text-right">{value ? STRENGTH[score].label : ""}</span>
+        <span className="text-xs text-muted min-w-[4.5rem] text-right">{value ? STRENGTH[score].label : ""}</span>
       </div>
-      <ul id={`${id}-rules`} className="mt-2 grid gap-1">
+      <ul id={`${id}-rules`} className="mt-2.5 flex flex-wrap gap-1.5">
         {checks.map((c) => (
-          <li key={c.id} className={`flex items-center gap-1.5 text-xs ${c.ok ? "text-primary" : invalid ? "text-danger" : "text-muted"}`}>
-            {c.ok ? <Check size={13} aria-hidden /> : <X size={13} aria-hidden />}
+          <li key={c.id} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs transition-colors duration-300 ${c.ok ? "bg-primary/15 text-primary" : invalid ? "bg-danger/10 text-danger" : "bg-sunken text-muted"}`}>
+            {c.ok ? <Check size={13} className="auth-pop" aria-hidden /> : invalid ? <X size={13} aria-hidden /> : null}
             <span>{c.label}</span>
             <span className="sr-only">{c.ok ? "— виконано" : "— не виконано"}</span>
           </li>
         ))}
       </ul>
+    </div></div>
+  );
+  return (
+    <Field id={id} label={label} below={below}>
+      <PasswordInput id={id} value={value} onChange={onChange} autoComplete="new-password" invalid={invalid}
+        describedBy={show ? `${id}-rules` : undefined} onFocus={() => setOpened(true)} />
     </Field>
   );
 }
@@ -103,7 +114,7 @@ function OtpInput({ value, onChange, onComplete, disabled, invalid }) {
     if (v.length === OTP_LENGTH) onComplete?.(v);
   };
   return (
-    <div className="relative" onClick={() => ref.current?.focus()}>
+    <div className={`relative ${invalid ? "auth-shake" : ""}`} onClick={() => ref.current?.focus()}>
       <input
         ref={ref} id="l-otp" value={value} onChange={(e) => set(e.target.value)} disabled={disabled}
         inputMode="numeric" autoComplete="one-time-code" pattern="\d*" maxLength={OTP_LENGTH}
@@ -115,9 +126,9 @@ function OtpInput({ value, onChange, onComplete, disabled, invalid }) {
         {Array.from({ length: OTP_LENGTH }, (_, i) => {
           const active = focused && (i === value.length || (i === OTP_LENGTH - 1 && value.length === OTP_LENGTH));
           return (
-            <div key={i} className={`flex-1 max-w-12 h-14 rounded-xl border bg-surface grid place-items-center font-display text-2xl tabular-nums transition-all duration-150
+            <div key={i} className={`flex-1 max-w-12 h-16 rounded-2xl border-2 bg-surface grid place-items-center font-display text-2xl tabular-nums transition-all duration-150
               ${invalid ? "border-danger" : active ? "border-primary ring-2 ring-primary/30" : value[i] ? "border-primary/60" : "border-line"}`}>
-              {value[i] || (active ? <span className="w-px h-6 bg-primary animate-pulse" /> : "")}
+              {value[i] ? <span key={value[i]} className="auth-pop">{value[i]}</span> : (active ? <span className="w-px h-6 bg-primary animate-pulse" /> : "")}
             </div>
           );
         })}
@@ -138,7 +149,7 @@ function useCooldown(initial = 0) {
 
 function Alert({ msg }) {
   if (!msg) return null;
-  return <div className={`text-sm rounded-xl px-3 py-2 ${msg.error ? "bg-danger/10 text-danger" : "bg-primary/10 text-primary"}`} role="alert">{msg.text}</div>;
+  return <div key={msg.text} className={`text-sm rounded-2xl px-4 py-3 ${msg.error ? "auth-shake bg-danger/10 text-danger" : "bg-primary/10 text-primary"}`} role="alert">{msg.text}</div>;
 }
 
 function GoogleIcon() {
@@ -168,7 +179,7 @@ function GoogleButton({ onError }) {
   };
   return (
     <button type="button" onClick={go} disabled={busy}
-      className="btn w-full border border-line bg-surface hover:bg-sunken gap-2.5 font-medium">
+      className="btn w-full border border-line bg-surface hover:bg-sunken gap-2.5 font-medium shadow-sm">
       <GoogleIcon /> {busy ? "Переходимо до Google…" : "Продовжити з Google"}
     </button>
   );
@@ -186,17 +197,20 @@ function useGoogleEnabled() {
     staleTime: 10 * 60_000,
     retry: 1,
   });
-  return Boolean(q.data?.external?.google);
+  return q.isLoading ? null : Boolean(q.data?.external?.google); // null — ще невідомо
 }
 
 function SocialLogin({ onError }) {
-  if (!useGoogleEnabled()) return null;
+  const enabled = useGoogleEnabled();
+  if (enabled === false) return null;
+  // місце під кнопку займаємо одразу, щоб форма не стрибала, коли прийде відповідь
+  if (enabled === null) return <><div className="h-[54px] rounded-full bg-sunken animate-pulse" aria-hidden /><Divider /></>;
   return <><GoogleButton onError={onError} /><Divider /></>;
 }
 
 function Divider() {
   return (
-    <div className="flex items-center gap-3 my-4 text-xs text-muted" aria-hidden>
+    <div className="flex items-center gap-3 !my-4 text-xs text-muted" aria-hidden>
       <div className="h-px flex-1 bg-line" /> або <div className="h-px flex-1 bg-line" />
     </div>
   );
@@ -226,8 +240,7 @@ function SignInForm({ email, setEmail, onNeedVerify, go, signIn }) {
   };
   return (
     <>
-      <h1 className="font-display text-2xl mb-1">З поверненням</h1>
-      <p className="text-sm text-muted mb-5">Увійдіть, щоб продовжити</p>
+      <h1 className="font-display text-2xl mb-5">З поверненням</h1>
       {!signIn && <SocialLogin onError={(text) => setMsg({ error: true, text })} />}
       <form onSubmit={submit} className="space-y-3" noValidate>
         <EmailField value={email} onChange={setEmail} touched={touched} onBlur={() => email && setTouched(true)} />
@@ -235,19 +248,16 @@ function SignInForm({ email, setEmail, onNeedVerify, go, signIn }) {
           <PasswordInput id="l-pass" value={password} onChange={setPassword} autoComplete="current-password" invalid={touched && !password} />
         </Field>
         <div className="flex justify-end -mt-1">
-          <button type="button" className="text-xs text-primary hover:underline" onClick={() => go("forgot")}>Забули пароль?</button>
+          <button type="button" className="text-sm text-primary hover:underline py-2" onClick={() => go("forgot")}>Забули пароль?</button>
         </div>
         <Alert msg={msg} />
-        <button className="btn-primary w-full" disabled={busy}>{busy ? "Входимо…" : "Увійти"}</button>
+        <button className="btn-accent w-full" disabled={busy}>{busy ? "Входимо…" : "Увійти"}</button>
       </form>
-      <p className="mt-5 text-sm text-muted text-center">
-        Немає акаунта? <button className="text-primary font-medium hover:underline" onClick={() => go("signup")}>Зареєструватися</button>
-      </p>
     </>
   );
 }
 
-function SignUpForm({ email, setEmail, onNeedVerify, go }) {
+function SignUpForm({ email, setEmail, onNeedVerify }) {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [touched, setTouched] = useState(false);
@@ -286,16 +296,13 @@ function SignUpForm({ email, setEmail, onNeedVerify, go }) {
         <EmailField value={email} onChange={setEmail} touched={touched} onBlur={() => email && setTouched(true)} />
         <NewPasswordField value={password} onChange={setPassword} email={email} touched={touched} />
         <Alert msg={msg} />
-        <button className="btn-primary w-full" disabled={busy}>{busy ? "Створюємо…" : "Створити акаунт"}</button>
+        <button className="btn-accent w-full" disabled={busy}>{busy ? "Створюємо…" : "Створити акаунт"}</button>
         <p className="text-xs text-muted text-center">
           Ми надішлемо {OTP_LENGTH}-значний код на пошту. Створюючи акаунт, ви погоджуєтеся з{" "}
           <Link to="/terms" className="text-primary hover:underline">умовами користування</Link> та{" "}
           <Link to="/privacy" className="text-primary hover:underline">політикою конфіденційності</Link>.
         </p>
       </form>
-      <p className="mt-5 text-sm text-muted text-center">
-        Вже є акаунт? <button className="text-primary font-medium hover:underline" onClick={() => go("signin")}>Увійти</button>
-      </p>
     </>
   );
 }
@@ -322,7 +329,7 @@ function ForgotForm({ email, setEmail, onNeedVerify, go }) {
       <form onSubmit={submit} className="space-y-3" noValidate>
         <EmailField value={email} onChange={setEmail} touched={touched} onBlur={() => email && setTouched(true)} autoFocus />
         <Alert msg={msg} />
-        <button className="btn-primary w-full" disabled={busy}>{busy ? "Надсилаємо…" : "Надіслати код"}</button>
+        <button className="btn-accent w-full" disabled={busy}>{busy ? "Надсилаємо…" : "Надіслати код"}</button>
       </form>
     </>
   );
@@ -330,7 +337,7 @@ function ForgotForm({ email, setEmail, onNeedVerify, go }) {
 
 function BackButton({ onClick }) {
   return (
-    <button type="button" onClick={onClick} className="mb-4 -ml-1 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+    <button type="button" onClick={onClick} className="mb-3 -ml-2 px-2 h-11 inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
       <ArrowLeft size={16} /> Назад
     </button>
   );
@@ -380,7 +387,7 @@ function VerifyForm({ email, purpose, notice, go }) {
   return (
     <>
       <BackButton onClick={() => go(recovery ? "forgot" : "signup")} />
-      <div className="w-12 h-12 rounded-2xl bg-primary/15 text-primary grid place-items-center mb-4"><MailCheck size={24} aria-hidden /></div>
+      <div className="auth-pop w-16 h-16 rounded-3xl bg-gradient-to-br from-[#2fe0c4] to-[#bef248] text-[#0b2a1f] grid place-items-center mb-4"><MailCheck size={30} aria-hidden /></div>
       <h1 className="font-display text-2xl mb-1">{recovery ? "Новий пароль" : "Підтвердіть пошту"}</h1>
       <p className="text-sm text-muted mb-5">
         Ми надіслали {OTP_LENGTH}-значний код на <b className="text-ink break-all">{addr}</b>.
@@ -391,7 +398,7 @@ function VerifyForm({ email, purpose, notice, go }) {
           onComplete={recovery ? undefined : (v) => verify(v)} />
         {recovery && <NewPasswordField id="l-newpass" label="Новий пароль" value={password} onChange={setPassword} email={email} touched={touched} />}
         <Alert msg={msg} />
-        <button className="btn-primary w-full" disabled={busy}>
+        <button className="btn-accent w-full" disabled={busy}>
           {busy ? "Перевіряємо…" : recovery ? "Зберегти пароль і увійти" : "Підтвердити"}
         </button>
       </form>
@@ -413,7 +420,7 @@ function VerifyForm({ email, purpose, notice, go }) {
 // Тестове середовище (демо-режим, DEMO_SEED=showcase): та сама форма входу, перевірка — тестовими акаунтами backend
 export function TestEnvSignIn({ signIn }) {
   const [email, setEmail] = useState("");
-  return <SignInForm email={email} setEmail={setEmail} onNeedVerify={() => {}} go={() => {}} signIn={signIn} />;
+  return <AuthStep><SignInForm email={email} setEmail={setEmail} onNeedVerify={() => {}} go={() => {}} signIn={signIn} /></AuthStep>;
 }
 
 export default function SupabaseAuth() {
@@ -425,12 +432,16 @@ export default function SupabaseAuth() {
     setStep("verify");
   };
   const props = { email, setEmail, onNeedVerify: needVerify, go: setStep };
+  const tabs = step === "signin" || step === "signup";
   return (
-    <div key={step} className="page-in">
+    <>
+    {tabs && <AuthSwitch value={step} onChange={setStep} />}
+    <AuthStep key={step}>
       {step === "signin" && <SignInForm {...props} />}
       {step === "signup" && <SignUpForm {...props} />}
       {step === "forgot" && <ForgotForm {...props} />}
       {step === "verify" && <VerifyForm email={email} purpose={verify.purpose} notice={verify.notice} go={setStep} />}
-    </div>
+    </AuthStep>
+    </>
   );
 }

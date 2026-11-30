@@ -166,7 +166,7 @@ function EditProfile({ profile, onClose }) {
 function Stat({ value, label, onClick }) {
   const Tag = onClick ? "button" : "div";
   return (
-    <Tag onClick={onClick} className={`text-left ${onClick ? "hover:opacity-70 transition-opacity" : ""}`}>
+    <Tag onClick={onClick} className={`text-left min-h-[40px] ${onClick ? "hover:opacity-70 transition-opacity" : ""}`}>
       <span className="font-display text-lg">{value}</span> <span className="text-sm text-muted">{label}</span>
     </Tag>
   );
