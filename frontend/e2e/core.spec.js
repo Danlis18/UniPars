@@ -74,7 +74,7 @@ test.describe("Юридичні сторінки", () => {
 test.describe("Публічна оболонка сайту", () => {
   test("лендинг: готовий HTML для пошуковиків, розмітка, після входу — застосунок", async ({ page, request }) => {
     const html = await (await request.get("/")).text();
-    expect(html).toContain("взаємодопомога студентів ЛНУ</h1>");
+    expect(html.match(/<h1.*?<\/h1>/s)[0].replace(/<[^>]+>/g, "")).toBe("UniPars — взаємодопомога студентів ЛНУ");
     expect(html).toContain('<link rel="canonical" href="https://unipars.org/" />');
     const ld = JSON.parse(html.match(/application\/ld\+json">(.*?)<\/script>/s)[1]);
     expect(ld["@graph"].map((x) => x["@type"])).toEqual(["Organization", "WebSite", "FAQPage"]);

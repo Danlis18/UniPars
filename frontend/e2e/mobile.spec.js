@@ -89,3 +89,42 @@ test("реєстрація не стрибає: пізня відповідь п
   await page.getByRole("button", { name: "Увійти", exact: true }).click();
   expect(await email.evaluate((e) => getComputedStyle(e.closest("form").firstElementChild).opacity)).toBe("1");
 });
+
+for (const width of [320, 360, 412]) {
+  test(`лендинг ${width}px: усе в межах екрана, розділи з'являються, кнопки ведуть на вхід`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("/");
+    const cta = page.getByRole("link", { name: "Приєднатися безкоштовно" }).first();
+    await expect(cta).toBeVisible();
+    await page.waitForTimeout(1500);
+    const r = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      h1: Math.max(...[...document.querySelectorAll(".lp h1, .lp h1 span")].map((e) => e.getBoundingClientRect().right)) <= innerWidth,
+      // слово заголовка не ширше за екран (сторінка обрізає зайве, тому overflow цього не бачить)
+      words: [...document.querySelectorAll(".lp h1, .lp h2, .lp h3, .lp .lp-cta")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent),
+      cls: window.__shifts.reduce((s, x) => s + x.v, 0),
+    }));
+    expect(r, JSON.stringify(r)).toMatchObject({ overflow: 0, h1: true, words: [] });
+    expect(r.cls).toBeLessThan(0.1);
+    await expect(page.locator(".lp-bar")).toBeHidden();
+    await page.locator("#l-sections").scrollIntoViewIfNeeded();
+    await page.evaluate(() => scrollBy(0, 500));
+    await expect(page.locator(".lp-bar a")).toBeInViewport();
+    for (const s of ["#l-steps", "#l-faq", ".lp-final"]) {
+      await page.locator(s).scrollIntoViewIfNeeded();
+      await expect(page.locator(s)).not.toHaveClass(/lp-wait/);
+    }
+    await page.evaluate(() => scrollTo(0, 0));
+    await cta.evaluate((e) => e.click()); // кнопка підстрибує — звичайний клік чекав би на спокій
+    await expect(page).toHaveURL(/\/login$/);
+  });
+}
+
+test("лендинг: React підхоплює анімації готового HTML, а не починає їх знову", async ({ page }) => {
+  await page.route(/assets\/index-.*\.js/, async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.continue(); });
+  await page.goto("/", { waitUntil: "load" });
+  await expect.poll(() => page.locator(".lp").getAttribute("style")).toContain("--lead");
+  const r = await page.evaluate(() => ({ lead: parseFloat(getComputedStyle(document.querySelector(".lp")).getPropertyValue("--lead")), h1: getComputedStyle(document.querySelector(".lp h1")).opacity }));
+  expect(r.lead).toBeLessThan(-500);
+  expect(r.h1).toBe("1");
+});
