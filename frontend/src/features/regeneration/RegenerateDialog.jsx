@@ -43,10 +43,11 @@ export function RegenerateDialog({ example, task, open, onClose }) {
         <div className="rounded-2xl bg-primary/10 p-4 text-sm leading-relaxed">
           <div className="flex items-center gap-2 font-semibold mb-2"><Wand2 size={16} className="text-primary" aria-hidden /> Що буде зроблено</div>
           <ul className="space-y-1.5">
-            <li>✓ <b>Нова стилізація</b> — щоразу інша: виділення ключових термінів жирним, курсивом чи підкресленням і стиль підзаголовків.</li>
-            <li>✓ <b>Висновки</b> — ті самі думки іншими словами.</li>
+            <li>✓ <b>Унікальний стиль</b> — для цього звіту він не повторюється: заголовки, абзаци, списки, таблиці, виділення термінів.</li>
+            <li>✓ <b>Висновки</b> — живою мовою від першої особи, лише за фактами звіту.</li>
+            <li>✓ <b>Розбір до роботи</b> — запитання захисту з відповідями, типові помилки, що перевіряє викладач.</li>
             <li>✓ <b>Без змін:</b> підзаголовки, теорія, хід роботи, скріни, схеми, код і результати.</li>
-            <li>✓ Times New Roman 14. Лише для перегляду вами на сайті, з позначкою «Приклад оформлення».</li>
+            <li>✓ Times New Roman 14. PDF лише для перегляду вами на сайті, з позначкою «Приклад оформлення». Зберігається у профілі, вкладка «Мої звіти».</li>
           </ul>
           <div className="mt-2 text-xs text-muted break-words">Основа: {example.file_name} · {taskFullTitle(task)}</div>
         </div>

@@ -124,4 +124,4 @@ def test_hung_ai_request_times_out(client, monkeypatch):
     monkeypatch.setattr(regeneration, "_slots", None)
     svc = RegenerationService(get_store(), Access(get_store(), OLENA))
     with pytest.raises(TimeoutError):
-        asyncio.run(svc._generate("т", {"style": {"emphasis": ["bold"], "density": "light", "seed": 1, "heading": "bold"}}))
+        asyncio.run(svc._generate("т", {"style": {"emphasis": ["bold"], "density": "light", "key": 1, "heading": "bold"}}))

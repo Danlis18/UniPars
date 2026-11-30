@@ -6,6 +6,7 @@ import { api, uploadFile } from "../../lib/api.js";
 import { useSession } from "../../app/session.jsx";
 import { Avatar, Empty, ErrorState, Loading, Modal, useConfirm, useToast } from "../../components/ui.jsx";
 import { PageHeader, UrlTabs } from "../../components/PageHeader.jsx";
+import { MyReports } from "../regeneration/MyReports.jsx";
 import PostList from "../feed/PostList.jsx";
 import { FileRow, taskFullTitle } from "../tasks/shared.jsx";
 import { CoverPicker, ProfileCover } from "./Covers.jsx";
@@ -263,11 +264,12 @@ export default function UserProfile() {
       <div className="sticky top-[56px] z-10 bg-bg/90 backdrop-blur border-b border-line">
         <UrlTabs param="tab" defaultValue="works" tabs={[
           { value: "works", label: "Роботи" }, { value: "questions", label: "Питання" },
+          ...(p.is_me ? [{ value: "reports", label: "Мої звіти" }] : []),
           ...(p.legacy_posts ? [{ value: "archive", label: "Архів" }] : []),
           { value: "followers", label: `Читачі · ${p.followers}` }, { value: "following", label: `Читає · ${p.following}` },
         ]} />
       </div>
-      {tab === "followers" || tab === "following" ? <PeopleRows userId={p.id} kind={tab} /> : tab === "works" ? <PublishedWorks userId={p.id} isMe={p.is_me} /> : (
+      {tab === "followers" || tab === "following" ? <PeopleRows userId={p.id} kind={tab} /> : tab === "works" ? <PublishedWorks userId={p.id} isMe={p.is_me} /> : tab === "reports" && p.is_me ? <MyReports /> : (
       <PostList query={{ author_id: p.id, type, tab: "university" }}
         empty={<Empty title={p.is_me ? "Ви ще не ставили питань" : "Тут поки порожньо"}>{p.is_me ? "Питання ставлять у вкладці «Питання» потрібного предмета." : null}</Empty>} />
       )}
