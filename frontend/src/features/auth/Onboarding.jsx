@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import { api, setActiveUniversity } from "../../lib/api.js";
 import { useSession } from "../../app/session.jsx";
-import AuthShell from "./AuthShell.jsx";
+import AuthShell, { AuthStep } from "./AuthShell.jsx";
 import { DemoBadge, Loading } from "../../components/ui.jsx";
 
 // Факультет → спеціальність → курс → група (необов'язково). Перевірки — на backend.
@@ -182,7 +182,7 @@ export default function Onboarding() {
           <button type="button" onClick={close} className="ml-auto w-11 h-11 shrink-0 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-sunken" aria-label="Закрити"><X size={20} /></button>
         )}
       </div>
-      <div key={step} className="auth-step">
+      <AuthStep key={step}>
         {step === 1 && (
           <>
             <h1 className="font-display text-xl mb-1">Оберіть університет</h1>
@@ -233,7 +233,7 @@ export default function Onboarding() {
             <SubjectPicker onDone={() => nav("/", { replace: true })} />
           </>
         )}
-      </div>
+      </AuthStep>
     </AuthShell>
   );
 }

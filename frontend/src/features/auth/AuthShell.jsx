@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { BookOpen, FlaskConical, GraduationCap, MessageCircle, PenLine, Sigma } from "lucide-react";
 import { LogoMark } from "../../components/Logo.jsx";
 import "../../styles/auth.css";
@@ -10,7 +11,7 @@ const GLYPHS = [
 // Спільна оболонка входу, реєстрації та онбордингу. Телефон: шапка й панель знизу; комп'ютер: два стовпці.
 export default function AuthShell({ title, accent, text, children, wide = false, compact = false }) {
   return (
-    <div className="auth relative min-h-dvh flex flex-col lg:grid lg:grid-cols-2">
+    <div className="auth relative min-h-[100svh] flex flex-col lg:grid lg:grid-cols-2">
       <div className="auth-sky" aria-hidden>
         <span className="auth-blob a" /><span className="auth-blob b" /><span className="auth-blob c" />
         {GLYPHS.map(([I, left, top, size, delay, wide], i) => <I key={i} size={size} className={`auth-glyph ${wide ? "hidden lg:block" : ""}`} style={{ left, top, animationDelay: delay }} />)}
@@ -31,6 +32,16 @@ export default function AuthShell({ title, accent, text, children, wide = false,
       </main>
     </div>
   );
+}
+
+// Крок форми: поява по черзі — один раз, далі вміст не рухається
+export function AuthStep({ children }) {
+  const [enter, setEnter] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setEnter(false), 900);
+    return () => clearTimeout(timer);
+  }, []);
+  return <div className={enter ? "auth-enter" : undefined}>{children}</div>;
 }
 
 // Перемикач «Вхід / Реєстрація» з рухомим повзунком

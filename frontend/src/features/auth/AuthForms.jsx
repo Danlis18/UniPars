@@ -3,7 +3,7 @@ import { ArrowLeft, Check, Eye, EyeOff, MailCheck, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { supabase, supabaseUrl, supabaseAnonKey } from "../../lib/supabase.js";
-import { AuthSwitch } from "./AuthShell.jsx";
+import { AuthStep, AuthSwitch } from "./AuthShell.jsx";
 import {
   authErrorText, emailError, emailSuggestion, normalizeEmail, passwordChecks, passwordScore, passwordValid,
 } from "./validation.js";
@@ -73,8 +73,9 @@ function NewPasswordField({ id = "l-pass", label = "Пароль", value, onChan
   const score = passwordScore(value, email);
   const invalid = touched && !passwordValid(value, email);
   const [opened, setOpened] = useState(false); // вимоги показуємо, лише коли людина дійшла до пароля
-  const below = (opened || value || invalid) && (
-    <div className="auth-open">
+  const show = Boolean(opened || value || invalid);
+  const below = (
+    <div className={`auth-fold ${show ? "open" : ""}`}><div>
       <div className="mt-2.5 flex items-center gap-2" aria-hidden>
         <div className="flex-1 grid grid-cols-4 gap-1">
           {[1, 2, 3, 4].map((i) => (
@@ -92,12 +93,12 @@ function NewPasswordField({ id = "l-pass", label = "Пароль", value, onChan
           </li>
         ))}
       </ul>
-    </div>
+    </div></div>
   );
   return (
     <Field id={id} label={label} below={below}>
       <PasswordInput id={id} value={value} onChange={onChange} autoComplete="new-password" invalid={invalid}
-        describedBy={below ? `${id}-rules` : undefined} onFocus={() => setOpened(true)} />
+        describedBy={show ? `${id}-rules` : undefined} onFocus={() => setOpened(true)} />
     </Field>
   );
 }
@@ -196,11 +197,14 @@ function useGoogleEnabled() {
     staleTime: 10 * 60_000,
     retry: 1,
   });
-  return Boolean(q.data?.external?.google);
+  return q.isLoading ? null : Boolean(q.data?.external?.google); // null — ще невідомо
 }
 
 function SocialLogin({ onError }) {
-  if (!useGoogleEnabled()) return null;
+  const enabled = useGoogleEnabled();
+  if (enabled === false) return null;
+  // місце під кнопку займаємо одразу, щоб форма не стрибала, коли прийде відповідь
+  if (enabled === null) return <><div className="h-[54px] rounded-full bg-sunken animate-pulse" aria-hidden /><Divider /></>;
   return <><GoogleButton onError={onError} /><Divider /></>;
 }
 
@@ -416,7 +420,7 @@ function VerifyForm({ email, purpose, notice, go }) {
 // Тестове середовище (демо-режим, DEMO_SEED=showcase): та сама форма входу, перевірка — тестовими акаунтами backend
 export function TestEnvSignIn({ signIn }) {
   const [email, setEmail] = useState("");
-  return <div className="auth-step"><SignInForm email={email} setEmail={setEmail} onNeedVerify={() => {}} go={() => {}} signIn={signIn} /></div>;
+  return <AuthStep><SignInForm email={email} setEmail={setEmail} onNeedVerify={() => {}} go={() => {}} signIn={signIn} /></AuthStep>;
 }
 
 export default function SupabaseAuth() {
@@ -432,12 +436,12 @@ export default function SupabaseAuth() {
   return (
     <>
     {tabs && <AuthSwitch value={step} onChange={setStep} />}
-    <div key={step} className="auth-step">
+    <AuthStep key={step}>
       {step === "signin" && <SignInForm {...props} />}
       {step === "signup" && <SignUpForm {...props} />}
       {step === "forgot" && <ForgotForm {...props} />}
       {step === "verify" && <VerifyForm email={email} purpose={verify.purpose} notice={verify.notice} go={setStep} />}
-    </div>
+    </AuthStep>
     </>
   );
 }

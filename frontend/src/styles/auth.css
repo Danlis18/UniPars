@@ -1,14 +1,14 @@
 /* Вхід, реєстрація й онбординг: темне «сяйво» бренду й панель, що виїжджає знизу (на комп'ютері — праворуч).
    Анімуються лише transform та opacity, щоб не гальмувало на слабких телефонах. */
 .auth { background: #0a1f17; color: #fff; overflow: clip; }
-.auth-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.auth-sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; contain: strict; }
 .auth-blob { position: absolute; border-radius: 50%; will-change: transform; }
-.auth-blob.a { width: 130vmax; height: 130vmax; left: -70vmax; top: -75vmax; background: radial-gradient(circle, #14c4a85c, transparent 62%); animation: auth-a 14s ease-in-out infinite alternate; }
-.auth-blob.b { width: 100vmax; height: 100vmax; right: -60vmax; top: -45vmax; background: radial-gradient(circle, #bef24840, transparent 60%); animation: auth-b 17s ease-in-out infinite alternate; }
-.auth-blob.c { width: 90vmax; height: 90vmax; left: -20vmax; bottom: -60vmax; background: radial-gradient(circle, #2fe0c43d, transparent 62%); animation: auth-c 19s ease-in-out infinite alternate; }
-@keyframes auth-a { to { transform: translate3d(14vmax, 10vmax, 0) scale(1.12); } }
-@keyframes auth-b { to { transform: translate3d(-12vmax, 14vmax, 0) scale(1.15); } }
-@keyframes auth-c { to { transform: translate3d(10vmax, -12vmax, 0) scale(1.1); } }
+.auth-blob.a { width: 1100px; height: 1100px; left: -600px; top: -640px; background: radial-gradient(circle, #14c4a85c, transparent 62%); animation: auth-a 14s ease-in-out infinite alternate; }
+.auth-blob.b { width: 900px; height: 900px; right: -540px; top: -420px; background: radial-gradient(circle, #bef24840, transparent 60%); animation: auth-b 17s ease-in-out infinite alternate; }
+.auth-blob.c { width: 900px; height: 900px; left: -120px; top: 480px; background: radial-gradient(circle, #2fe0c43d, transparent 62%); animation: auth-c 19s ease-in-out infinite alternate; }
+@keyframes auth-a { to { transform: translate3d(120px, 90px, 0) scale(1.12); } }
+@keyframes auth-b { to { transform: translate3d(-100px, 120px, 0) scale(1.15); } }
+@keyframes auth-c { to { transform: translate3d(90px, -110px, 0) scale(1.1); } }
 .auth-glyph { position: absolute; color: #d9ffe9; opacity: .2; animation: auth-float 7s ease-in-out infinite alternate; }
 @keyframes auth-float { to { transform: translate3d(0, -16px, 0) rotate(8deg); } }
 
@@ -18,12 +18,13 @@
 .auth-sheet { animation: auth-sheet .75s cubic-bezier(.16, 1, .3, 1) both; box-shadow: 0 -24px 60px -20px #0008; }
 @keyframes auth-sheet { from { transform: translateY(60px); opacity: 0; } }
 
-/* Зміст кроку: елементи з'являються по черзі */
-.auth-step > *, .auth-step form > * { animation: auth-item .5s cubic-bezier(.2, .85, .2, 1) both; }
-.auth-step > *:nth-child(2), .auth-step form > *:nth-child(2) { animation-delay: .05s; }
-.auth-step > *:nth-child(3), .auth-step form > *:nth-child(3) { animation-delay: .1s; }
-.auth-step > *:nth-child(4), .auth-step form > *:nth-child(4) { animation-delay: .15s; }
-.auth-step > *:nth-child(n+5), .auth-step form > *:nth-child(n+5) { animation-delay: .2s; }
+/* Зміст кроку: елементи з'являються по черзі. Клас auth-enter знімається після появи: інакше нове повідомлення
+   про помилку змінювало б черговість, і вже видимі поля блимали б */
+.auth-enter > *, .auth-enter form > * { animation: auth-item .45s cubic-bezier(.2, .85, .2, 1) both; }
+.auth-enter > *:nth-child(2), .auth-enter form > *:nth-child(2) { animation-delay: .05s; }
+.auth-enter > *:nth-child(3), .auth-enter form > *:nth-child(3) { animation-delay: .1s; }
+.auth-enter > *:nth-child(4), .auth-enter form > *:nth-child(4) { animation-delay: .15s; }
+.auth-enter > *:nth-child(n+5), .auth-enter form > *:nth-child(n+5) { animation-delay: .2s; }
 @keyframes auth-item { from { opacity: 0; transform: translateY(12px); } }
 
 /* Поля: підпис усередині піднімається під час введення; 16px — щоб iPhone не наближав сторінку */
@@ -47,7 +48,10 @@
 @keyframes auth-shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 .auth-pop { animation: auth-pop .28s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes auth-pop { from { transform: scale(.5); opacity: 0; } }
-.auth-open { animation: auth-item .3s ease both; }
+.auth-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .28s ease; }
+.auth-fold > div { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility .28s; }
+.auth-fold.open { grid-template-rows: 1fr; }
+.auth-fold.open > div { visibility: visible; }
 
 @media (prefers-reduced-motion: reduce) {
   .auth *, .auth *::after { animation: none !important; }

@@ -128,7 +128,7 @@ export default function TaskPage() {
         )} />
 
       <div className="px-4 pt-4 pb-2">
-        <nav className="text-xs text-muted flex flex-wrap gap-x-1.5 mb-1.5" aria-label="Шлях">
+        <nav className="hidden sm:flex text-xs text-muted flex-wrap gap-x-1.5 mb-1.5" aria-label="Шлях">
           <Link to="/subjects" className="hover:underline">Предмети</Link><span aria-hidden>›</span>
           <Link to={`/subjects/${t.subject.slug}`} className="hover:underline break-words">{t.subject.name}</Link><span aria-hidden>›</span>
           <Link to={subjectLink} className="hover:underline">{kind.tab}</Link>
@@ -176,7 +176,7 @@ export default function TaskPage() {
                     <span aria-hidden>·</span><time dateTime={e.published_at} className="shrink-0">{timeAgo(e.published_at)}</time>
                   </span>
                   {e.format === "PDF" && (
-                    <button type="button" className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline" onClick={() => setRegen(e)}>
+                    <button type="button" className="mt-1 -mb-1 inline-flex items-center gap-1.5 min-h-[40px] text-sm font-semibold text-primary hover:underline" onClick={() => setRegen(e)}>
                       <Wand2 size={14} aria-hidden /> Регенерувати звіт
                     </button>
                   )}

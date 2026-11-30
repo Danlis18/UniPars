@@ -39,8 +39,11 @@
 html, body, #root { min-height: 100%; }
 body {
   @apply bg-bg text-ink font-sans antialiased;
-  overflow-x: hidden;
+  overflow-x: clip; /* hidden ламає position: sticky на iOS */
 }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body:has(dialog[open]), body:has([data-scroll-lock]) { overflow: hidden; } /* фон не прокручується під вікном */
+a, button, label, summary, select { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 
 @layer components {
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-4 h-10 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed; }
@@ -82,8 +85,28 @@ body {
 .heart-burst { position: absolute; inset: -6px; border-radius: 9999px; border: 2px solid #f43f5e; animation: heart-burst .5s ease-out forwards; pointer-events: none; }
 
 /* Плавна поява сторінок */
-@keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.page-in { animation: page-in .28s cubic-bezier(.2,.8,.2,1); }
+/* лише прозорість: transform на обгортці зсував би липкі заголовки */
+@keyframes page-in { from { opacity: 0; } }
+.page-in { animation: page-in .18s ease-out; }
+
+/* Вікна на телефоні: аркуш знизу */
+@media (max-width: 639px) {
+  dialog.modal { width: 100% !important; max-width: 100%; margin: auto 0 0; border-radius: 28px 28px 0 0; border-width: 1px 0 0; max-height: 92dvh; padding-bottom: env(safe-area-inset-bottom); }
+  dialog.modal > div { max-height: calc(92dvh - env(safe-area-inset-bottom)); }
+  dialog.modal[open] { animation: sheet-up .34s cubic-bezier(.16, 1, .3, 1); }
+}
+@keyframes sheet-up { from { transform: translateY(48px); opacity: 0; } }
+.menu-in { animation: menu-in .26s cubic-bezier(.16, 1, .3, 1); }
+@keyframes menu-in { from { transform: translateX(-24px); opacity: 0; } }
+
+/* Дотик: від 16px iPhone не наближає сторінку, в кнопки легко влучити */
+@media (pointer: coarse) {
+  .input, .textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { font-size: 16px !important; }
+  .input { min-height: 46px; }
+  .btn, .btn-primary, .btn-lime, .btn-ghost, .btn-quiet, .btn-accent { min-height: 42px; }
+  .pill { min-height: 40px; padding-left: 14px; padding-right: 14px; }
+  .icon-btn { min-width: 42px; min-height: 42px; }
+}
 
 :focus-visible { outline: 2px solid rgb(var(--teal)); outline-offset: 2px; border-radius: 8px; }
 

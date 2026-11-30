@@ -278,9 +278,9 @@ export default function LegalPage({ kind }) {
   return (
     <div className="min-h-dvh bg-bg">
       <header className="border-b border-line">
-        <div className="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div className="max-w-3xl mx-auto px-4 py-2 sm:h-16 flex flex-wrap items-center justify-between gap-x-4">
           <Link to="/" aria-label="UniPars — на головну"><Logo /></Link>
-          <nav className="flex gap-4 text-sm">
+          <nav className="flex gap-4 text-sm [&_a]:py-2.5">
             <Link className={kind === "privacy" ? "text-primary" : "text-muted hover:text-ink"} to="/privacy">Конфіденційність</Link>
             <Link className={kind === "terms" ? "text-primary" : "text-muted hover:text-ink"} to="/terms">Умови</Link>
             <Link className={kind === "offer" ? "text-primary" : "text-muted hover:text-ink"} to="/offer">Оферта</Link>

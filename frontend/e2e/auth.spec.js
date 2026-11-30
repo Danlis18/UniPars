@@ -24,7 +24,7 @@ for (const [width, height] of [[320, 568], [390, 844], [1440, 900]]) {
 
     await page.getByRole("button", { name: "Реєстрація", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Створити акаунт" })).toBeVisible();
-    await expect(page.getByText("Містить цифру")).toHaveCount(0);
+    await expect(page.getByText("Містить цифру")).toBeHidden();
     await fits(page); await shot(page, "signup");
     await page.getByLabel("Ім'я та прізвище").fill("Олена Коваль");
     await page.getByLabel("Email").fill("olena@gmial.com");

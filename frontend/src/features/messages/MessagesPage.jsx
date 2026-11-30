@@ -154,7 +154,7 @@ function Chat({ id }) {
 export default function MessagesPage() {
   const { id } = useParams();
   return (
-    <div className="flex h-[calc(100dvh-64px)] md:h-dvh">
+    <div className="flex h-[calc(100dvh-56px-61px-env(safe-area-inset-bottom))] md:h-dvh">
       <aside className={`${id ? "hidden md:flex" : "flex"} flex-col w-full md:w-[300px] md:shrink-0 md:border-r border-line`}>
         <header className="flex items-center px-4 h-16 border-b border-line shrink-0">
           <h1 className="font-display text-lg">Повідомлення</h1>
