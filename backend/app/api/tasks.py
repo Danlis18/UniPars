@@ -11,6 +11,7 @@ from app.api.context import Ctx, ctx
 from app.core.auth import university_header
 from app.core.config import get_settings
 from app.core.deps import get_storage
+from app.core.limits import limit
 from app.schemas.content import AssignMaterial, SubmissionReview, TaskBulkCreate, TaskCreate, TaskUpdate
 from app.services.tasks import TaskService
 
@@ -56,7 +57,7 @@ def delete_task(task_id: str, c: Ctx = Depends(ctx)):
     svc(c).delete_task(task_id, get_storage())
 
 
-@router.post("/tasks/{task_id}/files", status_code=201)
+@router.post("/tasks/{task_id}/files", status_code=201, dependencies=[limit("upload")])
 async def add_task_file(task_id: str, file: UploadFile = File(...), c: Ctx = Depends(ctx)):
     data = await _read(file)
     return await run_in_threadpool(svc(c).add_task_file, task_id, file.filename or "file", file.content_type or "", data,
@@ -73,7 +74,7 @@ def task_file_link(file_id: str, download: bool = False, c: Ctx = Depends(ctx)):
     return svc(c).task_file_link(file_id, get_storage(), download)
 
 
-@router.post("/tasks/{task_id}/submissions", status_code=201)
+@router.post("/tasks/{task_id}/submissions", status_code=201, dependencies=[limit("submit")])
 async def submit(task_id: str, file: UploadFile = File(...), comment: str = Form(""), anonymous: bool = Form(False),
                  c: Ctx = Depends(ctx)):
     data = await _read(file)
