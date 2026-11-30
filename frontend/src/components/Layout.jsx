@@ -198,41 +198,70 @@ function MobileBar() {
   const items = [
     { to: "/", icon: Home, label: t("nav.home"), end: true },
     { to: "/subjects", icon: LayoutGrid, label: t("nav.subjects") },
+    { to: "/billing", icon: Wand2, label: "Генерації" },
     { to: "/submissions", icon: ClipboardList, label: "Подання" },
-    { to: "/ai", icon: Sparkles, label: t("nav.ai") },
     { to: "/u/me", icon: User, label: t("nav.profile") },
   ];
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t border-line flex justify-around pb-[env(safe-area-inset-bottom)]" aria-label="Нижня навігація">
-      {items.map(({ to, icon: Icon, label, end, action }) => action ? (
-        <button key={label} onClick={action} className="flex flex-col items-center gap-0.5 py-2 px-3 text-[11px]" aria-label={label}>
-          <span className="w-9 h-7 rounded-full bg-primary text-on-primary grid place-items-center"><Icon size={18} /></span>{label}
-        </button>
-      ) : (
-        <NavLink key={to} to={to} end={end} className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 px-3 text-[11px] ${isActive ? "text-primary font-semibold" : "text-muted"}`}>
-          <Icon size={22} />{label}
+    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-5 pb-[env(safe-area-inset-bottom)]" aria-label="Нижня навігація">
+      {items.map(({ to, icon: Icon, label, end }) => (
+        <NavLink key={to} to={to} end={end} className={({ isActive }) => `min-w-0 h-[60px] flex flex-col items-center justify-center gap-1 text-[11px] leading-none active:opacity-60 ${isActive ? "text-primary font-semibold" : "text-muted"}`}>
+          {({ isActive }) => (
+            <>
+              <span className={`w-12 h-7 rounded-full grid place-items-center transition-colors ${isActive ? "bg-primary/15" : ""}`}><Icon size={21} strokeWidth={isActive ? 2.3 : 1.9} aria-hidden /></span>
+              <span className="max-w-full truncate">{label}</span>
+            </>
+          )}
         </NavLink>
       ))}
     </nav>
   );
 }
 
-function MobileMenu({ onClose }) {
-  const items = useNavItems();
+// Значок із лічильником у мобільній шапці
+function TopLink({ to, icon: Icon, label, badge }) {
   return (
-    <div className="fixed inset-0 z-50 bg-bg overflow-y-auto" role="dialog" aria-label="Меню">
-      <div className="flex items-center justify-between px-4 h-14 border-b border-line">
+    <Link to={to} className="icon-btn relative" aria-label={badge > 0 ? `${label}, нових: ${badge}` : label}>
+      <Icon size={21} />
+      {badge > 0 && <span aria-hidden className="absolute right-0 top-0 min-w-[18px] h-[18px] px-1 rounded-full bg-lime text-on-lime text-[11px] font-bold grid place-items-center">{badge > 99 ? "99+" : badge}</span>}
+    </Link>
+  );
+}
+
+function MobileTop({ onMenu }) {
+  const notes = useNotifications();
+  const dms = useUnreadMessages();
+  // не липка: під час прокрутки вгорі лишається заголовок самої сторінки
+  return (
+    <div className="md:hidden grid grid-cols-[1fr_auto_1fr] items-center px-2 h-14 bg-bg border-b border-line">
+      <button className="icon-btn" onClick={onMenu} aria-label="Відкрити меню"><Menu size={22} /></button>
+      <Link to="/" aria-label="UniPars — на головну"><Logo /></Link>
+      <div className="flex justify-end">
+        <TopLink to="/messages" icon={MessageCircle} label="Повідомлення" badge={dms.data?.unread} />
+        <TopLink to="/notifications" icon={Bell} label="Сповіщення" badge={notes.data?.unread} />
+      </div>
+    </div>
+  );
+}
+
+function MobileMenu({ onClose }) {
+  const items = [...useNavItems(), { to: "/settings", label: t("nav.settings"), icon: Settings }];
+  return (
+    <div className="menu-in fixed inset-0 z-50 bg-bg overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]" role="dialog" aria-modal="true" aria-label="Меню" data-scroll-lock>
+      <div className="sticky top-0 z-10 bg-bg flex items-center justify-between px-4 h-14 border-b border-line">
         <Logo />
-        <button className="icon-btn" onClick={onClose} aria-label="Закрити меню"><X size={20} /></button>
+        <button className="icon-btn" onClick={onClose} aria-label="Закрити меню"><X size={22} /></button>
       </div>
       <div className="p-3"><UniversitySwitcher /></div>
       <ul className="px-3">
-        {items.map(({ to, label, icon: Icon, badge }) => (
-          <li key={to}><NavLink to={to} onClick={onClose} className="flex items-center gap-3 px-3 py-3 rounded-xl hover:bg-sunken text-base">
-            <Icon size={22} /> {label} {badge > 0 && <span className="chip bg-lime text-on-lime">{badge}</span>}
+        {items.map(({ to, label, icon: Icon, badge, soon, end }) => (
+          <li key={to}><NavLink to={to} end={end} onClick={onClose} className={({ isActive }) => `flex items-center gap-3 px-3 min-h-[50px] rounded-2xl text-base active:bg-sunken ${isActive ? "bg-primary/10 text-primary font-semibold" : ""}`}>
+            <Icon size={22} aria-hidden /> <span className="flex-1">{label}</span>{soon && <SoonChip />}{badge > 0 && <span className="chip bg-lime text-on-lime">{badge}</span>}
           </NavLink></li>
         ))}
       </ul>
+      {/* на телефоні 3D-агент живе тут: поверх сторінок він закривав текст і кнопки */}
+      <div className="px-3 pt-2"><AgentMascot compact /></div>
       <div className="p-3"><NewsWidget limit={4} headingId="news-menu-h" /></div>
     </div>
   );
@@ -252,14 +281,9 @@ export default function Layout() {
       {isMd && !isXl && <div className="border-r border-line"><LeftNav compact /></div>}
       {isXl && <div><LeftNav /></div>}
 
-      {/* Мобільна шапка */}
-      <div className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 h-14 bg-bg/90 backdrop-blur border-b border-line">
-        <button className="icon-btn" onClick={() => setMenu(true)} aria-label="Відкрити меню"><Menu size={20} /></button>
-        <Logo />
-        <Link to="/notifications" className="icon-btn" aria-label="Сповіщення"><Bell size={20} /></Link>
-      </div>
+      {!isMd && <MobileTop onMenu={() => setMenu(true)} />}
 
-      <main id="main" className="min-w-0 border-line md:border-r xl:border-l pb-20 md:pb-0 relative">
+      <main id="main" className={`min-w-0 border-line md:border-r xl:border-l ${pathname.startsWith("/messages") ? "pb-[calc(61px+env(safe-area-inset-bottom))]" : "pb-[calc(76px+env(safe-area-inset-bottom))]"} md:pb-0 relative`}>
         {/* Планшет: допоміжні блоки — в окремій панелі */}
         {!full && <button className="hidden md:inline-flex xl:hidden fixed top-3 right-3 z-30 icon-btn bg-surface border border-line" onClick={() => setRail(true)} aria-label="Новини та підказки"><PanelRight size={18} /></button>}
         <div key={pathname} className="page-in"><Outlet /></div>
@@ -278,7 +302,6 @@ export default function Layout() {
       )}
       {menu && <MobileMenu onClose={() => setMenu(false)} />}
       <MobileBar />
-      {!isMd && <div className="fixed left-2 bottom-[68px] z-20"><AgentMascot compact /></div>}
     </div>
   );
 }
