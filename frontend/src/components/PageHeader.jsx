@@ -1,9 +1,16 @@
+import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
 export function PageHeader({ title, subtitle, back = false, actions, children }) {
   const nav = useNavigate();
+  useEffect(() => {
+    if (typeof title !== "string" || !title) return undefined;
+    const before = document.title;
+    document.title = `${title} — UniPars`;
+    return () => { document.title = before; };
+  }, [title]);
   return (
     <header className="sticky top-0 z-20 bg-bg/85 backdrop-blur border-b border-line">
       {(title || actions) && (

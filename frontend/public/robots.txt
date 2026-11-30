@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /admin
+Disallow: /messages
+Disallow: /billing
+Disallow: /settings
+
+Sitemap: https://unipars.org/sitemap.xml

@@ -70,6 +70,27 @@ test.describe("Юридичні сторінки", () => {
   });
 });
 
+test.describe("Публічна оболонка сайту", () => {
+  test("404 без входу: зрозуміла сторінка, noindex, шлях на головну", async ({ page }) => {
+    await page.goto("/nema/takoi-storinky");
+    await expect(page.getByRole("heading", { name: "Сторінку не знайдено" })).toBeVisible();
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+    await page.getByRole("link", { name: "На головну" }).click();
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+    await expect(page).toHaveTitle("UniPars — платформа взаємодопомоги студентів");
+  });
+
+  test("прев'ю посилань, robots і sitemap віддаються, заголовок сторінки змінюється", async ({ page, request }) => {
+    const html = await (await request.get("/")).text();
+    expect(html).toContain('property="og:image" content="https://unipars.org/og.png"');
+    expect((await request.get("/og.png")).headers()["content-type"]).toContain("image/png");
+    expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap: https://unipars.org/sitemap.xml");
+    expect(await (await request.get("/sitemap.xml")).text()).toContain("<loc>https://unipars.org/offer</loc>");
+    await loginAs(page, request, "Олена", "/notifications");
+    await expect(page).toHaveTitle("Сповіщення — UniPars");
+  });
+});
+
 test.describe("Повернення коштів", () => {
   test("адміністратор платформи повертає невикористані генерації, студент бачить повернення", async ({ page, request }) => {
     // студент купує 2 генерації (тестова оплата)

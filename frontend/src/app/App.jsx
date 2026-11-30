@@ -17,6 +17,7 @@ import PostPage from "../features/posts/PostPage.jsx";
 import { NotificationsPage, SettingsPage } from "../features/profile/pages.jsx";
 import UserProfile from "../features/profile/UserProfile.jsx";
 import LegalPage from "../features/legal/LegalPage.jsx";
+import NotFoundPage from "../features/legal/NotFoundPage.jsx";
 
 const LEGAL = ["/privacy", "/terms", "/offer"];
 
@@ -101,11 +102,11 @@ const router = createBrowserRouter([
           { path: "/u/:id", element: <UserProfile /> },
           { path: "/settings", element: <SettingsPage /> },
           { path: "/admin", element: <AdminPage /> },
-          { path: "*", element: <Navigate to="/" replace /> },
         ],
       },
     ],
   },
+  { path: "*", element: <NotFoundPage /> },
 ]);
 
 function AppWithIntro() {
