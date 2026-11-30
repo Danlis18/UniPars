@@ -33,6 +33,17 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Гість на головній одразу бачить готовий лендинг; в інших випадках прибираємо його до рендерингу застосунку
+      (function () {
+        var guest = location.pathname === "/" && !/access_token|code=|error/.test(location.search + location.hash);
+        try {
+          guest = guest && !localStorage.getItem("unipars.demoUser") && !Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); });
+        } catch (e) {}
+        window.__uniparsLanding = guest;
+        if (!guest) document.getElementById("root").textContent = "";
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
