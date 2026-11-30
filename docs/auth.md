@@ -46,15 +46,15 @@
    - App name `UniPars`, support email — ваш.
    - Scopes: `openid`, `email`, `profile` (вони базові й не потребують перевірки Google).
    - **Branding**:
-     - App home page: `https://unipars-frontend-production.up.railway.app`;
-     - Privacy policy: `https://unipars-frontend-production.up.railway.app/privacy`;
-     - Terms of service: `https://unipars-frontend-production.up.railway.app/terms`;
-     - Authorized domains: `up.railway.app` і `supabase.co`.
+     - App home page: `https://unipars.org`;
+     - Privacy policy: `https://unipars.org/privacy`;
+     - Terms of service: `https://unipars.org/terms`;
+     - Authorized domains: `unipars.org`, `ydgqqohmnyoqrimxkpzo.supabase.co` і запасний `unipars-frontend-production.up.railway.app`.
    - Publishing status: **In production**. Інакше увійти зможуть лише додані тестові користувачі.
    - На Railway у сервісі frontend додайте змінну `VITE_SUPPORT_EMAIL` (та сама адреса, що й support email у Google). Вона з'явиться на сторінках `/privacy` і `/terms` як контакт.
 3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
    - Application type: **Web application**.
-   - Authorized JavaScript origins: `https://unipars-frontend-production.up.railway.app`.
+   - Authorized JavaScript origins: `https://unipars.org`.
    - Authorized redirect URIs: `https://<ref>.supabase.co/auth/v1/callback`. Точну адресу показує Supabase на кроці 3.2.
 4. Скопіюйте **Client ID** і **Client secret**.
 
@@ -62,7 +62,7 @@
 
 1. **Authentication → Providers → Google**: увімкніть і вставте Client ID та Client secret. Тут же видно **Callback URL** для кроку 3.1.
 2. **Authentication → URL Configuration**:
-   - Site URL: `https://unipars-frontend-production.up.railway.app`.
+   - Site URL: `https://unipars.org`.
    - Redirect URLs: та сама адреса (без шляху).
 
 Після першого входу через Google ім'я й фото профілю беруться з Google-акаунта (міграція `20261117000008_oauth_profiles.sql`). Далі, як і після звичайної реєстрації, людина обирає факультет, спеціальність і курс.

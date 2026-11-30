@@ -16,14 +16,22 @@ from __future__ import annotations
 import argparse
 import asyncio
 import random
+import re
 import statistics
 import time
 from collections import defaultdict
+from urllib.parse import urlparse
 
 import httpx
 
 stats: dict[str, list[float]] = defaultdict(list)
 errors: dict[str, int] = defaultdict(int)
+
+
+def is_test_target(base: str) -> bool:
+    """Лише локальний сервер або адреса з явною міткою staging/test; усе інше вважаємо продакшном."""
+    host = (urlparse(base).hostname or "").lower()
+    return host in ("localhost", "127.0.0.1", "::1") or bool(re.search(r"(^|[.-])(staging|test)([.-]|$)", host))
 
 
 async def call(client: httpx.AsyncClient, name: str, path: str, headers: dict) -> None:
@@ -79,7 +87,7 @@ async def main() -> int:
     ap.add_argument("--tokens", help="файл із JWT тестових акаунтів")
     ap.add_argument("--university", help="X-University-Id (для --tokens)")
     a = ap.parse_args()
-    if "railway.app" in a.base and "staging" not in a.base:
+    if not is_test_target(a.base):
         print("Схоже на продакшн — тест навантаження туди запускати не можна.")
         return 1
 

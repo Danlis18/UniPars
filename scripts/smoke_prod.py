@@ -1,7 +1,7 @@
 """Перевірка бойового сайту UniPars (без входу в акаунти, без зміни даних).
 
     python scripts/smoke_prod.py
-    python scripts/smoke_prod.py --frontend https://unipars.com.ua --backend https://api.unipars.com.ua
+    python scripts/smoke_prod.py --frontend https://unipars.org --backend https://api.unipars.org
 
 Код виходу 0 — усе гаразд, 1 — є проблеми (підходить для CI та моніторингу).
 """
@@ -15,8 +15,8 @@ import time
 import urllib.error
 import urllib.request
 
-DEFAULT_FRONTEND = "https://unipars-frontend-production.up.railway.app"
-DEFAULT_BACKEND = "https://unipars-backend-production.up.railway.app"
+DEFAULT_FRONTEND = "https://unipars.org"
+DEFAULT_BACKEND = "https://api.unipars.org"
 EXPECTED_TABLES = ["faculties", "programs", "study_groups", "subjects", "topics", "news_sources",
                    "follows", "dm_conversations", "dm_messages", "tasks", "task_files", "submissions",
                    "payments", "subscriptions", "regenerations", "refunds", "jar_transfers"]
