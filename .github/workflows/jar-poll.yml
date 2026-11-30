@@ -4,7 +4,7 @@ name: Jar payments poll
 # раз на ~5 хвилин просимо backend перечитати виписку Банки — оплата зарахується, навіть якщо студент
 # закрив сторінку оплати. Між цим backend перечитує виписку, коли студент дивиться оплату чи баланс.
 #
-# Секрет JAR_POLL_URL = https://unipars-backend-production.up.railway.app/api/billing/mono-jar/webhook/<MONO_WEBHOOK_SECRET>
+# Секрет JAR_POLL_URL = https://api.unipars.org/api/billing/mono-jar/webhook/<MONO_WEBHOOK_SECRET>
 # (той самий MONO_WEBHOOK_SECRET, що в Railway). Без секрету workflow нічого не робить.
 on:
   schedule:

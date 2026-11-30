@@ -25,8 +25,8 @@
 2. На Railway в сервісі **backend** додайте:
    - `PAYMENT_PROVIDER=monobank`;
    - `MONOBANK_TOKEN=<токен>`;
-   - `PUBLIC_API_URL=https://unipars-backend-production.up.railway.app` — на цю адресу monobank надсилає webhook;
-   - `FRONTEND_URL=https://unipars-frontend-production.up.railway.app` — сюди повертає після оплати;
+   - `PUBLIC_API_URL=https://api.unipars.org` — на цю адресу monobank надсилає webhook;
+   - `FRONTEND_URL=https://unipars.org` — сюди повертає після оплати;
    - реквізити продавця для публічної оферти (`/offer`): `LEGAL_NAME` (напр. «ФОП Прізвище Ім'я По батькові»), `LEGAL_TAX_ID` (РНОКПП або ЄДРПОУ), `LEGAL_ADDRESS`, `SUPPORT_EMAIL`; необов'язково `LEGAL_IBAN`, `LEGAL_PHONE`. Без перших чотирьох справжня оплата не відкривається (503), а `/api/health?deep=1` показує `legal_ready: false`.
 3. Як проходить оплата:
    1. backend створює рахунок (`/api/merchant/invoice/create`);
@@ -103,7 +103,7 @@
 2. api.monobank.ua → отримайте особистий токен (лише читання виписки).
 3. Локально, з токеном у змінній оточення: `python scripts/mono_jar_setup.py jars` → `MONO_JAR_ID`.
 4. Railway (backend): `PAYMENT_PROVIDER=jar`, `MONOBANK_PERSONAL_TOKEN`, `MONO_JAR_ID`, `MONO_JAR_CARD`, `LEGAL_NAME` (ваше ім'я), `SUPPORT_EMAIL`; для опитування за розкладом — ще `MONO_WEBHOOK_SECRET` (випадкові ≥ 16 символів).
-5. Опитування за розкладом: GitHub → Settings → Secrets → `JAR_POLL_URL` = `https://unipars-backend-production.up.railway.app/api/billing/mono-jar/webhook/<MONO_WEBHOOK_SECRET>`. **Не запускайте** `mono_jar_setup.py webhook`, якщо webhook токена вже використовує інший сервіс: monobank замінить його адресу.
+5. Опитування за розкладом: GitHub → Settings → Secrets → `JAR_POLL_URL` = `https://api.unipars.org/api/billing/mono-jar/webhook/<MONO_WEBHOOK_SECRET>`. **Не запускайте** `mono_jar_setup.py webhook`, якщо webhook токена вже використовує інший сервіс: monobank замінить його адресу.
 6. Перевірка: `/api/health?deep=1` → `jar_ready: true`; оплатіть 47 ₴ самі й переконайтеся, що генерація зарахувалась.
 
 **Обмеження:** продавець — фізична особа, тому формально це незареєстрована підприємницька діяльність; monobank може обмежити особистий рахунок за регулярні надходження. Після реєстрації ФОП переходьте на `PAYMENT_PROVIDER=monobank` (еквайринг, автоматичні повернення).
