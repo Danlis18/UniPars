@@ -1,4 +1,14 @@
 {
+  "rewrites": [
+    {
+      "source": "/@(subjects|tasks|submissions|billing|regenerations|materials|questions|p|ai|saved|notifications|messages|profile|u|settings|admin|onboarding|login)",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/@(subjects|tasks|submissions|billing|regenerations|materials|questions|p|ai|saved|notifications|messages|profile|u|settings|admin|onboarding|login)/**",
+      "destination": "/app.html"
+    }
+  ],
   "headers": [
     {
       "source": "assets/**",
@@ -19,7 +29,7 @@
       ]
     },
     {
-      "source": "index.html",
+      "source": "*.html",
       "headers": [
         {
           "key": "Cache-Control",

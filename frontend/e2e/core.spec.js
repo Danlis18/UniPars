@@ -9,6 +9,7 @@ async function firstTaskId(request, user) {
 test.describe("Вхід і навігація", () => {
   test("після входу — головна з дедлайнами, у меню один пункт «Предмети»", async ({ page }) => {
     await page.goto("/");
+    await page.getByRole("link", { name: "Увійти", exact: true }).click();
     await waitForApp(page);
     await expect(page.getByRole("heading", { name: "Демо-режим" })).toBeVisible();
     await page.getByText("Олена Коваль").click();
@@ -71,6 +72,24 @@ test.describe("Юридичні сторінки", () => {
 });
 
 test.describe("Публічна оболонка сайту", () => {
+  test("лендинг: готовий HTML для пошуковиків, розмітка, після входу — застосунок", async ({ page, request }) => {
+    const html = await (await request.get("/")).text();
+    expect(html).toContain("взаємодопомога студентів ЛНУ</h1>");
+    expect(html).toContain('<link rel="canonical" href="https://unipars.org/" />');
+    const ld = JSON.parse(html.match(/application\/ld\+json">(.*?)<\/script>/s)[1]);
+    expect(ld["@graph"].map((x) => x["@type"])).toEqual(["Organization", "WebSite", "FAQPage"]);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("UniPars");
+    await expect(page.getByText("Що таке UniPars?")).toBeVisible();
+    await page.goto("/subjects");
+    await waitForApp(page);
+    await expect(page.getByRole("heading", { name: "Демо-режим" })).toBeVisible();
+    await loginAs(page, request, "Олена", "/");
+    await expect(page.getByRole("heading", { name: /Найближчі дедлайни/ })).toBeVisible();
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/$/);
+  });
+
   test("404 без входу: зрозуміла сторінка, noindex, шлях на головну", async ({ page }) => {
     await page.goto("/nema/takoi-storinky");
     await expect(page.getByRole("heading", { name: "Сторінку не знайдено" })).toBeVisible();

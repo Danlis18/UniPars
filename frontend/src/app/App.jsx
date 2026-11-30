@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useState } from "react";
-import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration } from "react-router-dom";
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SessionProvider, useSession } from "./session.jsx";
 import { API_ORIGIN } from "../lib/api.js";
@@ -17,9 +17,11 @@ import PostPage from "../features/posts/PostPage.jsx";
 import { NotificationsPage, SettingsPage } from "../features/profile/pages.jsx";
 import UserProfile from "../features/profile/UserProfile.jsx";
 import LegalPage from "../features/legal/LegalPage.jsx";
+import LandingPage from "../features/landing/LandingPage.jsx";
 import NotFoundPage from "../features/legal/NotFoundPage.jsx";
 
 const LEGAL = ["/privacy", "/terms", "/offer"];
+const GUEST_LANDING = window.__uniparsLanding === true; // визначає скрипт в index.html: головна, входу ще не було
 
 const AIPage = lazy(() => import("../features/ai/AIPage.jsx"));
 const AdminPage = lazy(() => import("../features/admin/AdminPage.jsx"));
@@ -33,6 +35,9 @@ const queryClient = new QueryClient({
 
 function Gate() {
   const s = useSession();
+  const { pathname, search, hash } = useLocation();
+  // лендинг не чекає на сервер: той самий вигляд, що й у готовому HTML
+  if (GUEST_LANDING && pathname === "/" && !s.isAuthed && (s.authLoading || s.configError)) return <LandingPage />;
   if (s.authLoading) return null;
   if (s.configError) return (
     <div className="min-h-dvh grid place-items-center p-4">
@@ -44,7 +49,8 @@ function Gate() {
       </div>
     </div>
   );
-  if (!s.isAuthed) return <LoginPage />;
+  // помилка входу через Google повертається на «/?error=…» — показуємо форму входу
+  if (!s.isAuthed) return pathname === "/" && !/error/.test(search + hash) ? <LandingPage /> : <LoginPage />;
   return <Outlet />;
 }
 
@@ -75,6 +81,7 @@ const router = createBrowserRouter([
   {
     element: <Root />,
     children: [
+      { path: "/login", element: <Navigate to="/" replace /> }, // гостю Gate показує форму входу
       { path: "/onboarding", element: <Onboarding /> },
       {
         element: <RequireOnboarded />,
@@ -111,7 +118,7 @@ const router = createBrowserRouter([
 
 function AppWithIntro() {
   const { authLoading } = useSession();
-  const [intro, setIntro] = useState(() => !LEGAL.includes(window.location.pathname));
+  const [intro, setIntro] = useState(() => !GUEST_LANDING && !LEGAL.includes(window.location.pathname));
   const done = useCallback(() => setIntro(false), []);
   return (
     <>
