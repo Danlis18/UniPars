@@ -226,7 +226,9 @@ class BillingService:
         return self._out(self.s.get("payments", id=payment_id))
 
     def history(self) -> Row:
-        pays = self.s.select("payments", [("user_id", "eq", self.uid)], order="created_at", desc=True, limit=50)
+        # рахунок, який лише відкрили й не оплатили, — не оплата: у базі він потрібен для зарахування, в історії — ні
+        pays = self.s.select("payments", [("user_id", "eq", self.uid), ("status", "in", ["success", "failure", "processing"])],
+                             order="created_at", desc=True, limit=50)
         refunds = self.s.select("refunds", [("user_id", "eq", self.uid)]) if pays else []
         return {"payments": [self._out(p) | {"refunded_kop": sum(r["amount_kop"] for r in refunds
                                                                  if r["payment_id"] == p["id"] and r["status"] == "success")}

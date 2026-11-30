@@ -293,3 +293,12 @@ def test_transfer_with_a_code_of_a_paid_invoice_never_goes_to_someone_else(clien
     jar.sync(_store())
     assert _store().get("payments", id=other["id"])["status"] == "created"
     assert not _store().get("jar_transfers", id="two")["payment_id"]
+
+
+def test_history_shows_only_real_payments(client, mono):
+    hist = lambda: client.get("/api/billing/history", headers=as_user(OLENA)).json()["payments"]
+    p = checkout(client)
+    assert hist() == []  # лише відкрив сторінку оплати
+    mono.add(p["amount_kop"], p["code"])
+    jar.sync(_store())
+    assert [x["id"] for x in hist()] == [p["id"]]
