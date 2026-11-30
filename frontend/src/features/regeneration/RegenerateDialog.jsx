@@ -60,7 +60,7 @@ export function RegenerateDialog({ example, task, open, onClose }) {
         ) : b && !b.payments_available ? (
           <div className="rounded-2xl border border-line p-4 text-sm">
             <b>Безкоштовні генерації закінчились.</b>
-            <span className="block text-muted mt-1">UniPars зараз у бета-версії: кожен має {b.free_generations} безкоштовні генерації. Оплата з'явиться незабаром.</span>
+            <span className="block text-muted mt-1">UniPars зараз у бета-версії: безкоштовних генерацій для кожного: {b.free_generations}. Оплата з'явиться незабаром.</span>
           </div>
         ) : b ? (
           <div className="grid sm:grid-cols-2 gap-3">
@@ -78,6 +78,7 @@ export function RegenerateDialog({ example, task, open, onClose }) {
             </div>
           </div>
         ) : <ErrorState error={billing.error} onRetry={billing.refetch} />}
+        {b?.welcome_note && !(b.available > 0) && <p className="text-xs text-muted text-center" role="note">{b.welcome_note}</p>}
         {b?.payments_available && !(b.available > 0) && <PayConsent className="text-center" />}
         {b?.payments_available && b.prices.provider === "mock" && <p className="text-xs text-muted text-center">Тестовий режим оплати: гроші не списуються.</p>}
       </div>

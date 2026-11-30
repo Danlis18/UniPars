@@ -47,7 +47,7 @@ class RegenerateOptions(BaseModel):
 
 @router.get("/billing")
 def balance(c: Ctx = Depends(ctx)):
-    return BillingService(c.store, c.user.id).balance()
+    return BillingService(c.store, c.user.id, c.client).balance()
 
 
 @router.post("/billing/checkout", status_code=201, dependencies=[limit("checkout")])
@@ -80,7 +80,7 @@ async def monobank_webhook(request: Request, x_sign: str = Header(default="")):
 
 @router.post("/submissions/{submission_id}/regenerate", status_code=201, dependencies=[limit("regenerate")])
 def regenerate(submission_id: str, background: BackgroundTasks, data: RegenerateOptions | None = None, c: Ctx = Depends(ctx)):
-    return RegenerationService(c.store, c.access).start(submission_id, {}, get_storage(), background)
+    return RegenerationService(c.store, c.access, c.client).start(submission_id, {}, get_storage(), background)
 
 
 @router.get("/regenerations")

@@ -77,7 +77,9 @@ class Settings:
     subscription_credits: int = 15
     price_topup_kop: int = 1800          # докупівля понад підписку — 18 ₴ за генерацію
     max_concurrent_regenerations: int = 4  # одночасних запитів до Claude; решта генерацій чекає в черзі
-    free_generations: int = 3            # бета: безкоштовні генерації кожному користувачу (один раз); 0 — вимкнено
+    free_generations: int = 1            # безкоштовні генерації кожному користувачу (один раз); 0 — вимкнено
+    welcome_per_ip_day: int = 10         # скільки безкоштовних нарахувань на добу з однієї мережі (гуртожиток, Wi-Fi)
+    abuse_hash_secret: str = ""          # ключ відбитків пошти, пристрою й мережі; порожній — service role key
     # Реквізити продавця для публічної оферти (/offer). Без назви й коду справжня оплата не приймається.
     legal_name: str = ""        # напр. «ФОП Прізвище Ім'я По батькові»
     legal_tax_id: str = ""      # РНОКПП (ІПН) ФОП або код ЄДРПОУ
@@ -157,7 +159,9 @@ def get_settings() -> Settings:
         price_subscription_kop=_int("PRICE_SUBSCRIPTION_KOP", 35000),
         subscription_credits=_int("SUBSCRIPTION_CREDITS", 15),
         price_topup_kop=_int("PRICE_TOPUP_KOP", 1800),
-        free_generations=_int("FREE_GENERATIONS", 3),
+        free_generations=_int("FREE_GENERATIONS", 1),
+        welcome_per_ip_day=_int("WELCOME_PER_IP_DAY", 10),
+        abuse_hash_secret=os.environ.get("ABUSE_HASH_SECRET", "").strip(),
         max_concurrent_regenerations=_int("MAX_CONCURRENT_REGENERATIONS", 4),
         legal_name=e("LEGAL_NAME", "").strip(),
         legal_tax_id=e("LEGAL_TAX_ID", "").strip(),
