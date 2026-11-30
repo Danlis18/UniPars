@@ -1,8 +1,8 @@
 """Оплата на monobank «Банку» за номером картки (PAYMENT_PROVIDER=jar).
 
-1. checkout видає номер картки Банки, код (UP-7K3QX) і унікальну суму — на кілька копійок меншу за ціну
-   (46,73 ₴ замість 47 ₴): переказ з іншого банку часто приходить без коментаря, і тоді оплату
-   впізнаємо за точною сумою;
+1. checkout видає номер картки Банки, код (UP-7K3QX) і цілу суму: повну ціну, а коли її вже має
+   чийсь неоплачений рахунок — на 1–5 ₴ меншу (350, 349, 348…). Переказ з іншого банку часто приходить
+   без коментаря, і тоді оплату впізнаємо за сумою;
 2. студент переказує гроші на картку, за можливості — з кодом у коментарі;
 3. monobank надсилає webhook → backend сам читає виписку Банки (тілу webhook не довіряємо),
    записує кожне надходження в jar_transfers і зараховує оплату: за кодом (якщо суми досить)
@@ -63,8 +63,13 @@ def card_number() -> str:
 
 # Вибір суми й запис рахунку — неподільно: інакше два одночасні «Купити» отримали б однакову суму (сервер один)
 checkout_lock = threading.Lock()
-REUSE_AFTER = 86400  # раніше суму неоплаченого рахунку іншому не віддаємо
-DISCOUNTS = range(1, 200)  # на скільки копійок менше за ціну; спершу найменші
+REUSE_AFTER = 86400  # раніше суму неоплаченого рахунку іншому не віддаємо, доки є вільні
+
+
+def amounts(base_kop: int) -> list[int]:
+    """Можливі суми рахунку: повна ціна й кілька менших, усі в цілих гривнях (знижка до 5 ₴, але не більше 10 %)."""
+    top = base_kop // 100
+    return [(top - k) * 100 for k in range(min(5, top // 10) + 1)]
 
 
 def _created_ts(p: Row) -> float:
@@ -81,24 +86,22 @@ def own_unpaid(store: Store, user_id: str, kind: str, quantity: int, base_kop: i
     """Власний неоплачений рахунок за ті самі генерації: повторне «Купити» не займає нову суму."""
     rows = [p for p in _recent_unpaid(store)
             if p["user_id"] == user_id and p["kind"] == kind and p["quantity"] == quantity and p["status"] == "created"
-            and base_kop - p["amount_kop"] in DISCOUNTS and time.time() - _created_ts(p) < REUSE_AFTER]
+            and p["amount_kop"] in amounts(base_kop) and time.time() - _created_ts(p) < REUSE_AFTER]
     return max(rows, key=_created_ts) if rows else None
 
 
-def unique_amount(store: Store, base_kop: int) -> int:
-    """Сума, трохи менша за ціну, якої немає серед неоплачених рахунків за 3 доби. Коли вільних не лишилось —
-    найдавніша з тих, що старші за добу: якщо надійде переказ на таку суму, його зіставляє адміністратор."""
+def pick_amount(store: Store, base_kop: int) -> int:
+    """Найбільша вільна сума (повна ціна — першою). Коли вільних немає — найдавніша зі старших за добу, а інакше
+    повна ціна: такий переказ без коду не вгадуємо, його зіставляє адміністратор."""
     last: dict[int, float] = {}
     for p in _recent_unpaid(store):
         last[p["amount_kop"]] = max(_created_ts(p), last.get(p["amount_kop"], 0))
-    for tier in (DISCOUNTS[:99], DISCOUNTS[99:]):
-        free = [base_kop - k for k in tier if base_kop - k not in last]
-        if free:
-            return secrets.choice(free)
-    oldest = min((base_kop - k for k in DISCOUNTS), key=lambda a: last[a])
-    if time.time() - last[oldest] < REUSE_AFTER:
-        raise HTTPException(503, "Забагато неоплачених рахунків. Спробуйте трохи згодом.")
-    return oldest
+    options = amounts(base_kop)
+    for a in options:
+        if a not in last:
+            return a
+    oldest = min(options, key=lambda a: last[a])
+    return oldest if time.time() - last[oldest] >= REUSE_AFTER else options[0]
 
 
 def pay_url(amount_kop: int, code: str) -> str:
@@ -173,12 +176,20 @@ def _by_code(store: Store, t: Row) -> Row | None:
 
 def _by_amount(store: Store, t: Row) -> Row | None:
     """Без коду — за точною сумою: лише якщо її має рівно один неоплачений платіж, створений до переказу (за 3 доби)."""
+    code = find_code(t.get("comment"))
+    if code and store.select("payments", [("invoice_id", "eq", code), ("provider", "eq", "jar")], limit=1):
+        return None  # у коментарі код конкретного рахунку: гроші не можуть дістатися іншому
     received = datetime.fromisoformat(t["received_at"])
     since = (received.timestamp() - LOOKBACK)
     rows = [p for p in store.select("payments", [("provider", "eq", "jar"), ("amount_kop", "eq", t["amount_kop"])])
             if p["status"] != "success" and not p.get("provider_ref")
             and since <= datetime.fromisoformat(str(p["created_at"])).timestamp() <= received.timestamp() + 300]
-    return rows[0] if len(rows) == 1 else None
+    # рахунок, оплачений уже ПІСЛЯ цього переказу (напр. студент переказав удруге, з кодом), теж міг бути адресатом
+    rivals = [p for p in store.select("payments", [("provider", "eq", "jar"), ("amount_kop", "eq", t["amount_kop"]), ("status", "eq", "success")])
+              if p.get("applied_at") and datetime.fromisoformat(str(p["applied_at"])) > received
+              and p.get("provider_ref") != t["id"]
+              and since <= datetime.fromisoformat(str(p["created_at"])).timestamp() <= received.timestamp() + 300]
+    return rows[0] if len(rows) == 1 and not rivals else None
 
 
 def match_pending(store: Store) -> int:

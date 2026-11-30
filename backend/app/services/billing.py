@@ -132,14 +132,14 @@ class BillingService:
             # переказ на Банку з кодом у коментарі; зарахування — за випискою (services/jar.py)
             from app.services import jar
 
-            # унікальна сума (мінус кілька копійок): переказ за номером картки з іншого банку приходить без коментаря,
-            # тоді оплату впізнаємо за точною сумою
+            # ціла сума, за можливості унікальна: переказ за номером картки з іншого банку приходить без коментаря,
+            # тоді оплату впізнаємо за сумою
             with jar.checkout_lock:
                 own = jar.own_unpaid(self.s, self.uid, kind, quantity, row["amount_kop"])
                 if own:
                     return self._out(own)
                 row.update(invoice_id=jar.new_code(self.s), page_url=f"/billing/pay/{pid}",
-                           amount_kop=jar.unique_amount(self.s, row["amount_kop"]))
+                           amount_kop=jar.pick_amount(self.s, row["amount_kop"]))
                 self.s.insert("payments", row)
             return self._out(row)
         if st.payment_provider == "monobank":

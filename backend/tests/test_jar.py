@@ -53,7 +53,7 @@ def test_checkout_gives_code_and_prefilled_jar_link(client, mono):
     assert p["page_url"] == f"/billing/pay/{p['id']}" and p["status"] == "created"
     assert p["code"].startswith("UP-") and len(p["code"]) == 8
     assert p["jar_card"] == "5375 4141 0000 1234"
-    assert 4601 <= p["amount_kop"] <= 4699  # на кілька копійок менше за ціну — унікальний «підпис» оплати
+    assert p["amount_kop"] == 4700  # ціла сума, без копійок
     assert p["jar_url"] == jar.pay_url(p["amount_kop"], p["code"]) and p["jar_url"].endswith(f"&t={p['code']}")
     assert checkout(client)["id"] == p["id"]  # повторне «Купити» — той самий рахунок
     assert checkout(client, quantity=2)["id"] != p["id"]
@@ -95,7 +95,7 @@ def test_webhook_needs_secret_and_never_trusts_its_body(client, mono):
 def test_underpaid_or_codeless_transfer_waits_for_admin(client, mono):
     p = checkout(client)
     mono.add(4000, p["code"], tid="short")
-    mono.add(4700, "дякую!", tid="nocode")
+    mono.add(4200, "дякую!", tid="nocode")
     client.get(f"/api/billing/payments/{p['id']}", headers=as_user(OLENA))
     assert client.get("/api/billing", headers=as_user(OLENA)).json()["credits"] == 0
     assert client.get("/api/admin/jar-transfers", headers=as_user(OLENA)).status_code == 403
@@ -143,9 +143,10 @@ def test_card_transfer_without_comment_matched_by_exact_amount(client, mono):
     assert client.get("/api/billing", headers=as_user(OLENA)).json()["credits"] == 1
 
 
-def test_round_amount_without_code_is_not_guessed(client, mono):
+def test_unknown_amount_without_code_is_not_guessed(client, mono):
     checkout(client)
-    mono.add(4700, "", tid="round")  # повна ціна без копійок і без коду — чий це платіж, невідомо
+    client.post("/api/billing/checkout", headers=as_user(TARAS), json={"kind": "single"})
+    mono.add(4500, "", tid="round")  # такої суми ніхто не має — чий це платіж, невідомо
     jar.sync(__import__("app.core.deps", fromlist=["get_store"]).get_store())
     assert client.get("/api/billing", headers=as_user(OLENA)).json()["credits"] == 0
     assert {t["id"] for t in client.get("/api/admin/jar-transfers", headers=as_user(TARAS)).json()} == {"round"}
@@ -189,27 +190,31 @@ def invoice(amount, hours_ago=0.0, user="u", status="created", kind="single"):
         "created_at": (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).isoformat()})
 
 
-def test_hundred_open_invoices_do_not_stop_sales(client, mono):
-    for k in range(1, 100):
-        invoice(4700 - k, user=f"u{k}")
-    assert 4501 <= checkout(client)["amount_kop"] <= 4600  # друга сотня сум
+TAKEN = [4700, 4600, 4500, 4400, 4300]
 
 
-def test_reuses_only_the_oldest_amount_older_than_a_day(client, mono):
-    for k in range(1, 200):
-        invoice(4700 - k, hours_ago=60 if k == 77 else 30, user=f"u{k}")
-    assert checkout(client)["amount_kop"] == 4700 - 77
+def test_amounts_are_whole_and_the_discount_is_small():
+    assert jar.amounts(35000) == [35000, 34900, 34800, 34700, 34600, 34500]
+    assert jar.amounts(4700) == TAKEN and jar.amounts(1800) == [1800, 1700] and jar.amounts(500) == [500]
+    assert all(a % 100 == 0 for a in jar.amounts(4750))
 
 
-def test_no_amount_is_reassigned_within_a_day(client, mono):
-    for k in range(1, 200):
-        invoice(4700 - k, hours_ago=23, user=f"u{k}")
-    assert client.post("/api/billing/checkout", headers=as_user(OLENA), json={"kind": "single"}).status_code == 503
+def test_many_open_invoices_do_not_stop_sales(client, mono):
+    for i in range(100):
+        invoice(TAKEN[i % 5], user=f"u{i}")
+    assert checkout(client)["amount_kop"] == 4700
 
 
-def test_transfer_for_a_reused_amount_is_never_guessed(client, mono):
-    for k in range(1, 200):
-        invoice(4700 - k, hours_ago=60 if k == 77 else 30, user=f"u{k}")
+def test_reuses_the_oldest_amount_older_than_a_day(client, mono):
+    for a in TAKEN:
+        invoice(a, hours_ago=60 if a == 4500 else 30, user=f"u{a}")
+    assert checkout(client)["amount_kop"] == 4500
+
+
+@pytest.mark.parametrize("hours", [1, 30])
+def test_transfer_for_a_shared_amount_is_never_guessed(client, mono, hours):
+    for a in TAKEN:
+        invoice(a, hours_ago=hours, user=f"u{a}")
     p = checkout(client)
     mono.add(p["amount_kop"], "", tid="late")  # чий переказ — старого власника суми чи нового?
     jar.sync(_store())
@@ -220,6 +225,30 @@ def test_transfer_for_a_reused_amount_is_never_guessed(client, mono):
     assert client.get("/api/billing", headers=as_user(OLENA)).json()["credits"] == 1
 
 
+def test_first_transfer_of_someone_who_paid_again_with_code_is_not_given_away(client, mono):
+    p = checkout(client)
+    invoice(p["amount_kop"], user="b")
+    mono.add(p["amount_kop"], "", tid="first")
+    jar.sync(_store())  # двоє з однаковою сумою — не вгадуємо
+    mono.add(p["amount_kop"], p["code"], tid="second")
+    mono.items[0]["time"] -= 60
+    _store().update("jar_transfers", {"id": "first"}, {"received_at": "2026-01-01T00:00:00+00:00"})
+    from datetime import datetime, timedelta, timezone
+    _store().update("jar_transfers", {"id": "first"}, {"received_at": (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat()})
+    jar._last_fetch = float("-inf")
+    jar.sync(_store())
+    jar.match_pending(_store())
+    assert not _store().get("jar_transfers", id="first")["payment_id"]
+
+
+def test_old_invoice_with_kopecks_is_not_offered_again_but_still_works(client, mono):
+    old = invoice(4694, user=OLENA)
+    assert checkout(client)["id"] != old["id"]
+    mono.add(4694, "", tid="old")
+    jar.sync(_store())
+    assert _store().get("payments", id=old["id"])["status"] == "success"
+
+
 def test_paid_failed_and_foreign_invoices_are_not_reused(client, mono):
     p = checkout(client)
     _store().update("payments", {"id": p["id"]}, {"status": "success"})
@@ -228,7 +257,7 @@ def test_paid_failed_and_foreign_invoices_are_not_reused(client, mono):
     _store().update("payments", {"id": q["id"]}, {"status": "expired"})
     assert checkout(client)["id"] not in (p["id"], q["id"])
     r = client.post("/api/billing/checkout", headers=as_user(TARAS), json={"kind": "single"}).json()
-    assert r["amount_kop"] not in (checkout(client)["amount_kop"], q["amount_kop"])
+    assert r["amount_kop"] != checkout(client)["amount_kop"]
 
 
 def test_price_change_makes_a_new_invoice(client, mono, monkeypatch):
@@ -237,19 +266,30 @@ def test_price_change_makes_a_new_invoice(client, mono, monkeypatch):
     for mod in (config, billing, jar):
         monkeypatch.setattr(mod, "get_settings", lambda: st)
     q = checkout(client)
-    assert q["id"] != p["id"] and 5601 <= q["amount_kop"] <= 5699
+    assert q["id"] != p["id"] and q["amount_kop"] == 5700
 
 
 def test_parallel_checkouts_get_different_amounts(client, mono, monkeypatch):
     import threading
-    s, real = _store(), jar.unique_amount
-    monkeypatch.setattr(jar, "unique_amount", lambda *a: (real(*a), time.sleep(0.005))[0])
-    monkeypatch.setattr(jar.secrets, "choice", lambda xs: xs[0])  # без блокування всі отримали б однакову суму
-    svc = [billing.BillingService(s, f"user{i}") for i in range(20)]
+    s, real = _store(), jar.pick_amount
+    monkeypatch.setattr(jar, "pick_amount", lambda *a: (real(*a), time.sleep(0.005))[0])
+    svc = [billing.BillingService(s, f"user{i}") for i in range(5)]
     codes = iter(f"UP-{i:05d}" for i in range(100))
     monkeypatch.setattr(jar, "new_code", lambda _s: next(codes))
     res = []
     ts = [threading.Thread(target=lambda b=b: res.append(b.checkout("single")["amount_kop"])) for b in svc]
     [t.start() for t in ts]
     [t.join() for t in ts]
-    assert len(res) == 20 == len(set(res))
+    assert sorted(res) == [4300, 4400, 4500, 4600, 4700]
+
+
+def test_transfer_with_a_code_of_a_paid_invoice_never_goes_to_someone_else(client, mono):
+    p = checkout(client)
+    mono.add(p["amount_kop"], p["code"], tid="one")
+    jar.sync(_store())
+    other = invoice(p["amount_kop"], user="b")
+    mono.add(p["amount_kop"], p["code"], tid="two")  # переказав двічі з тим самим кодом
+    jar._last_fetch = float("-inf")
+    jar.sync(_store())
+    assert _store().get("payments", id=other["id"])["status"] == "created"
+    assert not _store().get("jar_transfers", id="two")["payment_id"]

@@ -335,3 +335,24 @@ test.describe("Профіль: аватар, читачі, предмети ку
     await expect.poll(() => page.locator("#main ul > li").count()).toBeGreaterThan(mine);
   });
 });
+
+test.describe("Оплата на картку Банки", () => {
+  for (const width of [320, 390, 1440]) {
+    test(`картка, ціла сума й код поміщаються на ${width}px`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.route("**/api/billing/payments/jar-test", (r) => r.fulfill({ json: {
+        id: "jar-test", kind: "subscription", quantity: 1, amount_kop: 35000, status: "created", provider: "jar",
+        label: "Підписка UniPars на 30 днів", code: "UP-WMQ29", jar_card: "0000 1111 2222 3333", jar_url: null } }));
+      await loginAs(page, request, "Олена", "/billing/pay/jar-test");
+      await expect(page.getByRole("button", { name: "Скопіювати суму" })).toContainText("350 ₴");
+      const overflow = await page.evaluate(() => [...document.querySelectorAll("button[aria-label^='Скопіювати'] span")].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display === "block"));
+      expect(overflow).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: test.info().outputPath("jar.png") });
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.getByRole("button", { name: "Скопіювати номер картки" }).click();
+      await expect(page.getByText("Номер картки скопійовано")).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("0000111122223333");
+    });
+  }
+});
