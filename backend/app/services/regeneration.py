@@ -13,10 +13,11 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+import logging
 import random
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
@@ -26,6 +27,13 @@ from app.repositories.store import Row, Store
 from app.services.access import Access
 from app.services.billing import BillingService
 
+log = logging.getLogger("unipars")
+
+AI_DEADLINE = 600  # с: довше за це запит до Claude не триває (щоб завислий запит не тримав місце в черзі)
+STALE_AFTER = timedelta(minutes=15)
+SWEEP_INTERVAL = 120
+INTERRUPTED = "Генерацію перервано (оновлення сервера). Її повернуто на баланс — запустіть ще раз."
+_active: set[str] = set()  # генерації, які виконує або тримає в черзі саме цей процес
 _slots: asyncio.Semaphore | None = None
 
 
@@ -229,17 +237,32 @@ class RegenerationService:
         rid = str(uuid.uuid4())
         billing = BillingService(self.s, self.a.user_id)
         source = billing.consume(rid)  # 402, якщо немає доступних генерацій
-        row = self.s.insert("regenerations", {
+        row = self._insert_or_refund(billing, {
             "id": rid, "user_id": self.a.user_id, "university_id": sub["university_id"], "submission_id": submission_id,
             "task_id": sub["task_id"], "options": {"style": style}, "status": "running",
             "result": None, "error": None, "charged_from": source, "created_at": _now(), "completed_at": None})
+        _active.add(rid)
         background.add_task(self._run, row, sub, storage)  # виконується після відповіді
         return self._out(row)
 
-    async def _save(self, row_id: str, values: Row) -> None:
-        await asyncio.to_thread(self.s.update, "regenerations", {"id": row_id}, values)
+    def _insert_or_refund(self, billing: BillingService, row: Row) -> Row:
+        try:
+            return self.s.insert("regenerations", row)
+        except Exception:
+            billing.refund(row["charged_from"], row["id"])  # списали, але запустити не вдалося
+            raise
+
+    async def _finish(self, row_id: str, values: Row) -> bool:
+        """Завершити лише те, що ще виконується: прибирання могло вже повернути генерацію."""
+        return bool(await asyncio.to_thread(self.s.update, "regenerations", {"id": row_id, "status": "running"}, values))
 
     async def _run(self, row: Row, sub: Row, storage) -> None:
+        try:
+            await self._work(row, sub, storage)
+        finally:
+            _active.discard(row["id"])
+
+    async def _work(self, row: Row, sub: Row, storage) -> None:
         try:
             data = await asyncio.to_thread(storage.get, sub["storage_path"])
             text, images = await asyncio.to_thread(extract_pdf, data)
@@ -255,11 +278,12 @@ class RegenerationService:
             result["figures"] = figures
             if title_page:
                 result["title_page"] = title_page
-            await self._save(row["id"], {"status": "done", "result": result, "completed_at": _now()})
+            await self._finish(row["id"], {"status": "done", "result": result, "completed_at": _now()})
         except Exception as e:  # будь-яка помилка → генерацію повертаємо
             msg = str(e)[:300] if isinstance(e, ValueError) else "Не вдалося згенерувати. Генерацію повернуто на баланс."
-            await self._save(row["id"], {"status": "failed", "error": msg, "completed_at": _now()})
-            await asyncio.to_thread(BillingService(self.s, row["user_id"]).refund, row["charged_from"], row["id"])
+            log.warning("regeneration %s failed: %s", row["id"], type(e).__name__)
+            if await self._finish(row["id"], {"status": "failed", "error": msg, "completed_at": _now()}):
+                await asyncio.to_thread(BillingService(self.s, row["user_id"]).refund, row["charged_from"], row["id"])
 
     async def _generate(self, text: str, options: Row) -> Row:
         from app.integrations.ai.factory import get_provider
@@ -274,8 +298,9 @@ class RegenerationService:
                   f"Текст звіту (маркери [[РИС N]] — рисунки з оригіналу):\n<<<\n{text[:MAX_SOURCE_CHARS]}\n>>>")
         out = []
         async with _ai_slots():  # не більше MAX_CONCURRENT_REGENERATIONS запитів до Claude одночасно, решта чекає в черзі
-            async for chunk in provider.stream(SYSTEM, [ChatMessage(role="user", content=prompt)]):
-                out.append(chunk)
+            async with asyncio.timeout(AI_DEADLINE):
+                async for chunk in provider.stream(SYSTEM, [ChatMessage(role="user", content=prompt)]):
+                    out.append(chunk)
         result = _parse_json("".join(out))
         result["engine"] = "ai"
         result["heading_style"] = st["heading"]
@@ -305,3 +330,33 @@ class RegenerationService:
         rows = self.s.select("regenerations", [("user_id", "eq", self.a.user_id)], order="created_at", desc=True, limit=50)
         tasks = {t["id"]: t for t in self.s.select("tasks", [("id", "in", list({r["task_id"] for r in rows}))])} if rows else {}
         return [{**self._out(r), "task": {k: tasks.get(r["task_id"], {}).get(k) for k in ("id", "kind", "number", "title")}} for r in rows]
+
+
+# ---------- Завислі генерації ----------
+def recover_stuck(store: Store, now: datetime | None = None) -> int:
+    """Перезапуск сервера обриває фонові задачі: без цього генерація лишалась би «running» назавжди,
+    а студент — без генерації й без змоги запустити нову. Запущене в цьому процесі не чіпаємо."""
+    now = now or datetime.now(timezone.utc)
+    recovered = 0
+    for r in store.select("regenerations", [("status", "eq", "running"), ("created_at", "lte", (now - STALE_AFTER).isoformat())]):
+        if r["id"] in _active:
+            continue
+        if store.update("regenerations", {"id": r["id"], "status": "running"},
+                        {"status": "failed", "error": INTERRUPTED, "completed_at": now.isoformat()}):
+            BillingService(store, r["user_id"]).refund(r["charged_from"], r["id"])
+            recovered += 1
+    # збій між «failed» і поверненням генерації: billing_refund повертає рівно один раз, тож повтор безпечний
+    for r in store.select("regenerations", [("status", "eq", "failed"), ("completed_at", "gte", (now - timedelta(hours=1)).isoformat())]):
+        BillingService(store, r["user_id"]).refund(r["charged_from"], r["id"])
+    return recovered
+
+
+async def recovery_loop(get_store) -> None:
+    while True:
+        try:
+            n = await asyncio.to_thread(recover_stuck, get_store())
+            if n:
+                log.warning("recovered %d stuck regenerations", n)
+        except Exception:
+            log.exception("stuck regenerations sweep failed")
+        await asyncio.sleep(SWEEP_INTERVAL)

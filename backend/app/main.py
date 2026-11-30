@@ -14,6 +14,7 @@ from app.core.config import get_settings
 from app.core.deps import get_store
 from app.services.bots import bots_loop
 from app.services.news import periodic_sync
+from app.services.regeneration import recovery_loop
 
 logging.basicConfig(level=logging.INFO)
 
@@ -23,10 +24,12 @@ async def lifespan(app: FastAPI):
     s = get_settings()
     task = asyncio.create_task(periodic_sync(get_store, s.news_sync_interval_seconds))
     bots_task = asyncio.create_task(bots_loop(get_store, s))
+    recovery_task = asyncio.create_task(recovery_loop(get_store))
     logging.getLogger("unipars").info("UniPars API: mode=%s, ai=%s", s.app_mode, "on" if s.ai_enabled else "off")
     yield
     task.cancel()
     bots_task.cancel()
+    recovery_task.cancel()
 
 
 app = FastAPI(title="UniPars API", version="1.0.0", lifespan=lifespan)
