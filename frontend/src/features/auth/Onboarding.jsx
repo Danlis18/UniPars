@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 import { api, setActiveUniversity } from "../../lib/api.js";
 import { useSession } from "../../app/session.jsx";
-import { Logo } from "../../components/Logo.jsx";
+import AuthShell from "./AuthShell.jsx";
 import { DemoBadge, Loading } from "../../components/ui.jsx";
 
 // Факультет → спеціальність → курс → група (необов'язково). Перевірки — на backend.
@@ -32,39 +32,50 @@ export function StudyContextForm({ universityId, initial, submitLabel = "Дал�
     setBusy(false);
   };
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} className="space-y-4">
       <div>
-        <label className="label" htmlFor="o-fac">Факультет *</label>
-        <select id="o-fac" className="input" value={f.faculty_id} onChange={set("faculty_id")}>
+        <div className="fld up">
+<label className="label" htmlFor="o-fac">Факультет *</label>
+<select id="o-fac" className="input" value={f.faculty_id} onChange={set("faculty_id")}>
           <option value="">Не обрано</option>
           {s.data?.faculties.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
+</div>
       </div>
-      <div className="grid sm:grid-cols-[1fr_120px] gap-3">
+      <div className="space-y-4">
         <div>
-          <label className="label" htmlFor="o-prog">Спеціальність / освітня програма *</label>
-          <select id="o-prog" className="input" value={f.program_id} onChange={set("program_id")} disabled={!f.faculty_id}>
+          <div className="fld up">
+<label className="label" htmlFor="o-prog">Спеціальність / освітня програма *</label>
+<select id="o-prog" className="input" value={f.program_id} onChange={set("program_id")} disabled={!f.faculty_id}>
             <option value="">Не обрано</option>
             {programs.map((x) => <option key={x.id} value={x.id}>{x.code ? `${x.code} ` : ""}{x.name}</option>)}
           </select>
+</div>
         </div>
-        <div>
-          <label className="label" htmlFor="o-course">Курс *</label>
-          <select id="o-course" className="input" value={f.course} onChange={set("course")}>
-            <option value="">—</option>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </div>
+        <fieldset>
+          <legend className="text-sm font-medium mb-2">Курс *</legend>
+          <div className="grid grid-cols-6 gap-2">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <label key={n} className="relative cursor-pointer">
+                <input type="radio" name="course" value={n} checked={Number(f.course) === n} onChange={set("course")} className="peer sr-only" />
+                <span className="grid place-items-center h-12 rounded-2xl border border-line font-display transition-all peer-checked:bg-primary peer-checked:text-on-primary peer-checked:border-primary peer-checked:scale-105 peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40">{n}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </div>
       <div>
-        <label className="label" htmlFor="o-group">Група (необов'язково)</label>
-        <select id="o-group" className="input" value={f.group_id} onChange={set("group_id")} disabled={!groups.length}>
+        <div className="fld up">
+<label className="label" htmlFor="o-group">Група (необов'язково)</label>
+<select id="o-group" className="input" value={f.group_id} onChange={set("group_id")} disabled={!groups.length}>
           <option value="">{groups.length ? "Не вказувати" : "Груп у каталозі немає"}</option>
           {groups.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
+</div>
       </div>
       {error && <div className="text-sm text-danger" role="alert">{error}</div>}
       <p className="text-xs text-muted">Курс оновлюється автоматично щороку 1 вересня. Змінити його можна в Налаштуваннях.</p>
-      <button className="btn-primary" disabled={busy || !f.faculty_id || !f.program_id || !f.course}>{busy ? "Збереження…" : submitLabel}</button>
+      <button className="btn-accent w-full" disabled={busy || !f.faculty_id || !f.program_id || !f.course}>{busy ? "Збереження…" : submitLabel}</button>
     </form>
   );
 }
@@ -136,7 +147,7 @@ function SubjectPicker({ onDone }) {
         </section>
       ))}
       {!list.length && <p className="text-sm text-muted">Для вашого курсу предметів поки немає — їх можна додати пізніше в розділі «Предмети».</p>}
-      <button className="btn-primary w-full sm:w-auto" disabled={busy} onClick={save}>{busy ? "Збереження…" : "Перейти до стрічки"}</button>
+      <button className="btn-accent w-full sticky bottom-4 z-10" disabled={busy} onClick={save}>{busy ? "Збереження…" : "Перейти до стрічки"}</button>
     </div>
   );
 }
@@ -159,19 +170,19 @@ export default function Onboarding() {
   useEffect(() => { if (!needsOnboarding && !joining && step === 1) nav("/", { replace: true }); }, []); // eslint-disable-line
 
   return (
-    <div className="min-h-dvh grid place-items-center p-4">
-      <div className={`card w-full p-6 transition-[max-width] duration-300 ${step === 3 ? "max-w-2xl" : "max-w-lg"}`}>
-        <div className="flex items-center justify-between gap-3 mb-6">
-          <Logo />
-          <div className="flex items-center gap-3">
-            {!nothingToJoin && <span className="text-xs text-muted">Крок {step} з 3</span>}
-            {canClose && (
-              <button type="button" onClick={close} className="w-8 h-8 -mr-1 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-sunken" aria-label="Закрити">
-                <X size={18} />
-              </button>
-            )}
+    <AuthShell compact wide={step === 3} title="Ще трохи —" accent="і ви всередині." text="Три короткі кроки, щоб показати саме ваші предмети.">
+      <div className="flex items-center gap-3 mb-6">
+        {!nothingToJoin && (
+          <div className="flex-1" role="progressbar" aria-label={`Крок ${step} з 3`} aria-valuemin={1} aria-valuemax={3} aria-valuenow={step}>
+            <div className="text-xs text-muted mb-1.5">Крок {step} з 3</div>
+            <div className="h-2 rounded-full bg-sunken overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-[#2fe0c4] to-[#bef248] origin-left transition-transform duration-500" style={{ transform: `scaleX(${step / 3})` }} /></div>
           </div>
-        </div>
+        )}
+        {canClose && (
+          <button type="button" onClick={close} className="ml-auto w-11 h-11 shrink-0 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-sunken" aria-label="Закрити"><X size={20} /></button>
+        )}
+      </div>
+      <div key={step} className="auth-step">
         {step === 1 && (
           <>
             <h1 className="font-display text-xl mb-1">Оберіть університет</h1>
@@ -181,8 +192,9 @@ export default function Onboarding() {
               <div className="space-y-2 mb-4" role="radiogroup">
                 {unis.data?.filter((u) => !joining || !memberOf.has(u.id)).map((u) => (
                   <button key={u.id} role="radio" aria-checked={uni === u.id} onClick={() => setUni(u.id)}
-                    className={`w-full text-left rounded-xl border p-3 flex items-center justify-between gap-2 ${uni === u.id ? "border-primary bg-primary/5" : "border-line hover:bg-sunken"}`}>
+                    className={`w-full text-left rounded-2xl border-2 p-4 flex items-center justify-between gap-3 transition-all active:scale-[.98] ${uni === u.id ? "border-primary bg-primary/10" : "border-line hover:bg-sunken"}`}>
                     <span className="font-medium">{u.name}</span>{u.is_demo && <DemoBadge />}
+                    {uni === u.id && <span className="auth-pop shrink-0 w-7 h-7 rounded-full bg-primary text-on-primary grid place-items-center" aria-hidden><Check size={16} strokeWidth={3} /></span>}
                   </button>
                 ))}
                 {nothingToJoin && (
@@ -196,7 +208,7 @@ export default function Onboarding() {
               ? <button className="btn-primary" onClick={close}>Повернутися</button>
               : (
                 <div className="flex gap-2">
-                  <button className="btn-primary" disabled={!uni} onClick={() => setStep(2)}>Далі</button>
+                  <button className="btn-accent flex-1" disabled={!uni} onClick={() => setStep(2)}>Далі</button>
                   {canClose && <button className="btn-ghost" onClick={close}>Скасувати</button>}
                 </div>
               )}
@@ -222,6 +234,6 @@ export default function Onboarding() {
           </>
         )}
       </div>
-    </div>
+    </AuthShell>
   );
 }
