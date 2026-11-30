@@ -5,14 +5,9 @@ import { api, uploadFile } from "../../lib/api.js";
 import { fileSize } from "../../lib/format.js";
 import { Avatar, Modal, useToast } from "../../components/ui.jsx";
 import { Link } from "react-router-dom";
+import { KINDS, taskFullTitle, taskLabel } from "../../lib/taskTitle.js";
 
-// Розділи предмета: порядок вкладок і підписи
-export const KINDS = {
-  lab: { tab: "Лабораторні", one: "Лабораторна робота", short: "ЛР" },
-  practical: { tab: "Практичні", one: "Практична робота", short: "ПР" },
-  module: { tab: "Модулі", one: "Модульна контрольна", short: "МК" },
-  exam: { tab: "Екзамени", one: "Екзамен", short: "ЕК" },
-};
+export { KINDS, taskFullTitle, taskLabel };
 
 export const STATUS = {
   pending: { label: "На розгляді", cls: "bg-amber-400/15 text-amber-700 dark:text-amber-300" },
@@ -31,16 +26,6 @@ export function AuthorLine({ author, size = 18 }) {
 export function StatusChip({ status }) {
   const s = STATUS[status];
   return s ? <span className={`chip ${s.cls}`}>{s.label}</span> : null;
-}
-
-export function taskLabel(t) {
-  return `${KINDS[t.kind]?.one || "Завдання"} №${t.number}`;
-}
-
-// «Лабораторна робота №1 · Назва», без повтору, якщо назва збігається з типовою
-export function taskFullTitle(t) {
-  const label = taskLabel(t);
-  return !t.title || t.title.trim() === label ? label : `${label} · ${t.title}`;
 }
 
 const DATE = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "long" });

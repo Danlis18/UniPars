@@ -2,12 +2,11 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Undo2 } from "lucide-react";
 import { api } from "../../lib/api.js";
-import { timeAgo } from "../../lib/format.js";
+import { timeAgo, uah } from "../../lib/format.js";
 import { Empty, ErrorState, Loading, Modal, useToast } from "../../components/ui.jsx";
 import { useSession } from "../../app/session.jsx";
 
 // Оплати й повернення коштів — лише адміністратор платформи (backend перевіряє кожен запит).
-const uah = (kop) => `${(kop / 100).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴`;
 const KIND = { single: "Разова генерація", topup: "Докупівля", subscription: "Підписка" };
 const PROVIDER = { mock: "тестова", monobank: "monobank", jar: "Банка" };
 const REFUND_STATUS = { pending: "в обробці", success: "повернено", failure: "відхилено" };
