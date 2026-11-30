@@ -1,3 +1,5 @@
+import { deviceId } from "./device.js";
+
 // HTTP-клієнт до FastAPI. Токен і активний університет підставляються автоматично.
 // Терпимо до типових помилок у VITE_API_URL: пробіли, «/» або «/api» у кінці, відсутній https://
 function normalizeBase(raw) {
@@ -32,7 +34,7 @@ export class ApiError extends Error {
 }
 
 async function headers(extra = {}) {
-  const h = { ...extra };
+  const h = { ...extra, "X-Device-Id": deviceId() };
   const token = await tokenGetter();
   if (token) h.Authorization = `Bearer ${token}`;
   if (universityId) h["X-University-Id"] = universityId;

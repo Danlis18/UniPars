@@ -28,6 +28,7 @@ from app.services import report_pdf, report_text
 from app.services.access import Access
 from app.services.billing import BillingService
 from app.services.report_style import DENSITY, EMPHASIS, unused_style
+from app.services.welcome import Client
 
 log = logging.getLogger("unipars")
 
@@ -213,9 +214,10 @@ def _parse_json(text: str) -> Row:
 
 
 class RegenerationService:
-    def __init__(self, store: Store, access: Access) -> None:
+    def __init__(self, store: Store, access: Access, client: Client | None = None) -> None:
         self.s = store
         self.a = access
+        self.client = client
 
     def _available(self) -> bool:
         return get_settings().ai_enabled or get_settings().is_demo
@@ -231,7 +233,7 @@ class RegenerationService:
         if self.s.select("regenerations", [("user_id", "eq", self.a.user_id), ("status", "eq", "running")], limit=1):
             raise HTTPException(429, "Попередня генерація ще триває — зачекайте кілька секунд")
         rid = str(uuid.uuid4())
-        billing = BillingService(self.s, self.a.user_id)
+        billing = BillingService(self.s, self.a.user_id, self.client)
         source = billing.consume(rid)  # 402, якщо немає доступних генерацій
         with _style_lock:
             row = self._create(billing, rid, sub, source)

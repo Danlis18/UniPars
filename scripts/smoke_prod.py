@@ -19,7 +19,7 @@ DEFAULT_FRONTEND = "https://unipars.org"
 DEFAULT_BACKEND = "https://api.unipars.org"
 EXPECTED_TABLES = ["faculties", "programs", "study_groups", "subjects", "topics", "news_sources",
                    "follows", "dm_conversations", "dm_messages", "tasks", "task_files", "submissions",
-                   "payments", "subscriptions", "regenerations", "refunds", "jar_transfers"]
+                   "payments", "subscriptions", "regenerations", "refunds", "jar_transfers", "welcome_claims"]
 
 
 def fetch(url: str, method: str = "GET", headers: dict | None = None, timeout: int = 30):

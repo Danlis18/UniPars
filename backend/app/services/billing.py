@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 
@@ -20,6 +21,9 @@ from fastapi import HTTPException
 
 from app.core.config import get_settings
 from app.repositories.store import Row, RpcError, Store
+from app.services import welcome
+
+log = logging.getLogger("unipars")
 
 KIND_LABEL = {"single": "Регенерація звіту", "subscription": "Підписка UniPars на 30 днів", "topup": "Додаткові генерації"}
 
@@ -39,9 +43,11 @@ def _monobank():
 
 
 class BillingService:
-    def __init__(self, store: Store, user_id: str) -> None:
+    def __init__(self, store: Store, user_id: str, client: welcome.Client | None = None) -> None:
         self.s = store
         self.uid = user_id
+        self.client = client  # без даних запиту безкоштовні генерації не нараховуються
+        self.welcome_note: str | None = None
 
     # ---------- Ціни й баланс ----------
     @staticmethod
@@ -61,8 +67,23 @@ class BillingService:
         if n <= 0 or getattr(self, "_welcome_checked", False):
             return
         self._welcome_checked = True
-        if any(m.get("onboarded") for m in self.s.select("university_memberships", [("user_id", "eq", self.uid)])):
-            self.s.rpc("billing_grant_welcome", {"p_user": self.uid, "p_amount": n})
+        if self.client is None:
+            return
+        try:
+            if self.s.get("welcome_claims", user_id=self.uid):
+                return
+            if not any(m.get("onboarded") for m in self.s.select("university_memberships", [("user_id", "eq", self.uid)])):
+                return
+            marks = welcome.fingerprint(self.client)
+            if isinstance(marks, str):
+                had = self.s.select("credit_ledger", [("user_id", "eq", self.uid), ("source", "eq", "welcome")], limit=1)
+                verdict = "already" if had else marks
+            else:
+                verdict = self.s.rpc("billing_claim_welcome", {"p_user": self.uid, "p_amount": n, **marks,
+                                                               "p_ip_limit": get_settings().welcome_per_ip_day})
+            self.welcome_note = welcome.MESSAGES.get(verdict)
+        except Exception:  # напр. міграцію 19 ще не застосовано: баланс і оплата мають працювати
+            log.exception("welcome claim failed")
 
     def payments_available(self) -> bool:
         """Чи може цей користувач оплатити: справжня оплата з опублікованими реквізитами або тестова (демо/модерація)."""
@@ -96,7 +117,8 @@ class BillingService:
         return {"credits": b["credits"], "subscription": ({"period_end": sub["period_end"], "credits_left": left,
                                                          "credits_included": sub["credits_included"]} if sub else None),
                 "available": b["credits"] + left, "prices": self.prices(),
-                "payments_available": self.payments_available(), "free_generations": get_settings().free_generations}
+                "payments_available": self.payments_available(), "free_generations": get_settings().free_generations,
+                "welcome_note": self.welcome_note}
 
     # ---------- Оформлення оплати ----------
     def _mock_allowed(self) -> bool:
@@ -218,8 +240,9 @@ class BillingService:
             return self.s.rpc("billing_consume", {"p_user": self.uid, "p_regeneration": regeneration_id})
         except RpcError as e:
             if "no_credits" in str(e):
-                raise HTTPException(402, "Немає доступних генерацій. Оплатіть генерацію або оформіть підписку."
-                                    if self.payments_available() else "Безкоштовні генерації закінчились. Оплата з'явиться незабаром.") from e
+                note = f"{self.welcome_note} " if self.welcome_note else ""
+                raise HTTPException(402, note + "Немає доступних генерацій. Оплатіть генерацію або оформіть підписку."
+                                    if self.payments_available() else note + "Безкоштовні генерації закінчились. Оплата з'явиться незабаром.") from e
             raise
 
     def refund(self, source: str, regeneration_id: str) -> None:

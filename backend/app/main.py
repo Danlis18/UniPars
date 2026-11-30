@@ -100,7 +100,7 @@ def _deep_health() -> dict:
     schema = {}
     for table in ("faculties", "programs", "study_groups", "subjects", "topics", "news_sources",
                   "follows", "dm_conversations", "dm_messages", "tasks", "task_files", "submissions",
-                  "payments", "subscriptions", "regenerations", "refunds", "jar_transfers"):
+                  "payments", "subscriptions", "regenerations", "refunds", "jar_transfers", "welcome_claims"):
         try:
             schema[table] = get_store().count(table)
         except Exception:

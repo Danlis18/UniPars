@@ -23,6 +23,7 @@ BILLING_SQL = MIGRATIONS / "20261121000013_billing_and_regeneration.sql"
 LEDGER_SQL = MIGRATIONS / "20261124000014_billing_ledger_balance.sql"
 REFUNDS_SQL = MIGRATIONS / "20261125000015_payment_refunds.sql"
 WELCOME_SQL = MIGRATIONS / "20261126000016_welcome_generations.sql"
+WELCOME_GUARD_SQL = MIGRATIONS / "20261130000019_welcome_guard.sql"
 PG_URL = os.environ.get("TEST_DATABASE_URL")
 
 # Мінімальне оточення Supabase, від якого залежать міграції оплати (ролі, auth.uid, батьківські таблиці)
@@ -115,6 +116,8 @@ def _pg_schema(apply_ledger: bool = True):
             c.execute(LEDGER_SQL.read_text(encoding="utf-8"))
             c.execute(REFUNDS_SQL.read_text(encoding="utf-8"))
             c.execute(WELCOME_SQL.read_text(encoding="utf-8"))
+            for _ in range(2):  # міграцію можна запускати повторно
+                c.execute(WELCOME_GUARD_SQL.read_text(encoding="utf-8"))
     return schema
 
 
@@ -490,3 +493,37 @@ def test_welcome_generations_granted_exactly_once(db):
     with pytest.raises(RpcError, match="no_credits"):
         consume(db, uid)
     assert_cache_matches_ledger(db, uid)
+
+
+# ---------- Захист від мультиакаунтів (міграція 19) ----------
+def claim(db, uid, email="e", device="d", ip="i", limit=10):
+    return db.rpc("billing_claim_welcome", {"p_user": uid, "p_amount": 1, "p_email": email, "p_device": device, "p_ip": ip, "p_ip_limit": limit})
+
+
+def test_welcome_claim_rules(db):
+    a, b = user(db), user(db)
+    assert claim(db, a) == "granted" and claim(db, a) == "already" and balance(db, a)["credits"] == 1
+    assert claim(db, b, device="d2", ip="i2") == "email"
+    assert claim(db, b, email="e2", ip="i2") == "device"
+    assert claim(db, b, email="e2", device="d2", limit=1) == "ip"
+    assert balance(db, b)["credits"] == 0
+    assert claim(db, b, email=None, device="d2", ip=None) == "granted" and balance(db, b)["credits"] == 1
+    old = user(db)
+    db.rpc("billing_grant_welcome", {"p_user": old, "p_amount": 3})
+    assert claim(db, old, email="e3", device="d3") == "already" and balance(db, old)["credits"] == 3
+    assert claim(db, user(db), email="e4", device="d3", ip="i4") == "device"
+
+
+def test_parallel_accounts_on_one_device_get_one_grant(db):
+    ids = [user(db) for _ in range(6)]
+    it = iter(ids)
+    lock = threading.Lock()
+
+    def one(s):
+        with lock:
+            uid = next(it)
+        return s.rpc("billing_claim_welcome", {"p_user": uid, "p_amount": 1, "p_email": uid, "p_device": "same", "p_ip": None, "p_ip_limit": 10})
+
+    results = _parallel(db, 6, one)
+    assert results.count("granted") == 1 and results.count("device") == 5, results
+    assert sum(balance(db, u)["credits"] for u in ids) == 1

@@ -164,6 +164,10 @@ def test_title_page_parsed_as_in_original_with_placeholder_name():
 
 
 # ---------- Бета: безкоштовні генерації на старт ----------
+def dev(user):
+    return as_user(user) | {"X-Device-Id": "0000000a-1111-2222-3333-444444444444"}
+
+
 def _settings(monkeypatch, **kw):
     import dataclasses
 
@@ -177,19 +181,19 @@ def _settings(monkeypatch, **kw):
 
 def test_free_generations_granted_once_to_onboarded_users(client, monkeypatch):
     _settings(monkeypatch, free_generations=3)
-    b = client.get("/api/billing", headers=as_user(OLENA)).json()
+    b = client.get("/api/billing", headers=dev(OLENA)).json()
     assert b["available"] == 3 and b["credits"] == 3 and b["free_generations"] == 3
-    assert client.get("/api/billing", headers=as_user(OLENA)).json()["available"] == 3  # повторно не нараховує
-    r = client.post(f"/api/submissions/{SUB}/regenerate", headers=as_user(OLENA), json=OPTS)
+    assert client.get("/api/billing", headers=dev(OLENA)).json()["available"] == 3  # повторно не нараховує
+    r = client.post(f"/api/submissions/{SUB}/regenerate", headers=dev(OLENA), json=OPTS)
     assert r.status_code == 201
-    assert client.get("/api/billing", headers=as_user(OLENA)).json()["available"] == 2
+    assert client.get("/api/billing", headers=dev(OLENA)).json()["available"] == 2
 
 
 def test_free_generations_also_on_first_regeneration(client, monkeypatch):
     _settings(monkeypatch, free_generations=1)
     # без попереднього відкриття балансу: нараховується в момент першої генерації
-    assert client.post(f"/api/submissions/{SUB}/regenerate", headers=as_user(MAKSYM), json=OPTS).status_code == 201
-    assert client.get("/api/billing", headers=as_user(MAKSYM)).json()["available"] == 0
+    assert client.post(f"/api/submissions/{SUB}/regenerate", headers=dev(MAKSYM), json=OPTS).status_code == 201
+    assert client.get("/api/billing", headers=dev(MAKSYM)).json()["available"] == 0
 
 
 def test_no_free_generations_without_joining_a_university(client, monkeypatch):
@@ -197,13 +201,13 @@ def test_no_free_generations_without_joining_a_university(client, monkeypatch):
 
     _settings(monkeypatch, free_generations=3)
     get_store().update("university_memberships", {"user_id": MAKSYM}, {"onboarded": False})
-    assert client.get("/api/billing", headers=as_user(MAKSYM)).json()["available"] == 0
+    assert client.get("/api/billing", headers=dev(MAKSYM)).json()["available"] == 0
 
 
 def test_beta_without_payments_hides_buying_and_explains(client, monkeypatch):
     _settings(monkeypatch, free_generations=1, app_mode="supabase")  # прод: тестова оплата лише для модерації
-    b = client.get("/api/billing", headers=as_user(OLENA)).json()
+    b = client.get("/api/billing", headers=dev(OLENA)).json()
     assert b["payments_available"] is False and b["available"] == 1
-    client.post(f"/api/submissions/{SUB}/regenerate", headers=as_user(OLENA), json=OPTS)
-    r = client.post(f"/api/submissions/{SUB}/regenerate", headers=as_user(OLENA), json=OPTS)
+    client.post(f"/api/submissions/{SUB}/regenerate", headers=dev(OLENA), json=OPTS)
+    r = client.post(f"/api/submissions/{SUB}/regenerate", headers=dev(OLENA), json=OPTS)
     assert r.status_code == 402 and "Оплата з'явиться незабаром" in r.json()["detail"]

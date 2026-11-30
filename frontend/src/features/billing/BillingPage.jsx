@@ -29,12 +29,13 @@ export function BillingPage() {
             <div className="text-sm text-muted">Доступно генерацій</div>
             <div className="font-display text-4xl mt-1">{b.available}</div>
             <div className="text-xs text-muted mt-1">Разових: {b.credits}{b.subscription ? ` · з підписки: ${b.subscription.credits_left}` : ""}</div>
+            {b.welcome_note && <p className="text-xs text-muted mt-2" role="note">{b.welcome_note}</p>}
             {b.payments_available && <button className="btn-ghost mt-3" onClick={() => checkout("single")}><CreditCard size={16} /> Купити 1 за {uah(b.prices.single_kop)}</button>}
           </div>
           {!b.payments_available ? (
             <div className="card p-4 border-primary/50">
               <div className="text-sm text-primary font-semibold flex items-center gap-1.5"><Wand2 size={15} aria-hidden /> Бета-версія</div>
-              <p className="text-sm mt-1">Кожен отримує <b>{b.free_generations}</b> безкоштовні генерації, щоб спробувати.</p>
+              <p className="text-sm mt-1">Безкоштовних генерацій для кожного: <b>{b.free_generations}</b>.</p>
               <p className="text-xs text-muted mt-1">Оплата з'явиться незабаром: підписка {uah(b.prices.subscription_kop)} на 30 днів — {b.prices.subscription_credits} генерацій, далі по {uah(b.prices.topup_kop)}.</p>
             </div>
           ) : (

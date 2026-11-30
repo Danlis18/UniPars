@@ -236,6 +236,26 @@ def grant_welcome(t, p_user: str, p_amount: int) -> bool:
     return True
 
 
+# ---------- Захист від мультиакаунтів (міграція 19) ----------
+def claim_welcome(t, p_user: str, p_amount: int, p_email, p_device, p_ip, p_ip_limit: int) -> str:
+    claims = t("welcome_claims")
+    if any(c["user_id"] == p_user for c in claims):
+        return "already"
+    had = bool(_ledger(t, user_id=p_user, source="welcome"))
+    if not had:
+        if p_email and any(c["email_hash"] == p_email for c in claims):
+            return "email"
+        if p_device and any(c["device_hash"] == p_device for c in claims):
+            return "device"
+        day_ago = _iso(_now() - timedelta(days=1))
+        if p_ip and sum(c["ip_hash"] == p_ip and c["created_at"] > day_ago for c in claims) >= p_ip_limit:
+            return "ip"
+        if not grant_welcome(t, p_user, p_amount):
+            return "already"
+    claims.append({"user_id": p_user, "email_hash": p_email, "device_hash": p_device, "ip_hash": None if had else p_ip, "created_at": _iso(_now())})
+    return "already" if had else "granted"
+
+
 FUNCTIONS = {
     "billing_balance": balance,
     "billing_consume": consume,
@@ -245,4 +265,5 @@ FUNCTIONS = {
     "billing_refund_start": refund_start,
     "billing_refund_finish": refund_finish,
     "billing_grant_welcome": grant_welcome,
+    "billing_claim_welcome": claim_welcome,
 }
