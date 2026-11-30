@@ -134,9 +134,15 @@ class BillingService:
 
             # унікальна сума (мінус кілька копійок): переказ за номером картки з іншого банку приходить без коментаря,
             # тоді оплату впізнаємо за точною сумою
-            row.update(invoice_id=jar.new_code(self.s), page_url=f"/billing/pay/{pid}",
-                       amount_kop=jar.unique_amount(self.s, row["amount_kop"]))
-        elif st.payment_provider == "monobank":
+            with jar.checkout_lock:
+                own = jar.own_unpaid(self.s, self.uid, kind, quantity, row["amount_kop"])
+                if own:
+                    return self._out(own)
+                row.update(invoice_id=jar.new_code(self.s), page_url=f"/billing/pay/{pid}",
+                           amount_kop=jar.unique_amount(self.s, row["amount_kop"]))
+                self.s.insert("payments", row)
+            return self._out(row)
+        if st.payment_provider == "monobank":
             webhook = f"{st.public_api_url}/api/billing/monobank/webhook" if st.public_api_url else None
             try:
                 inv = _monobank().create_invoice(

@@ -61,15 +61,44 @@ def card_number() -> str:
     return " ".join(d[i:i + 4] for i in range(0, len(d), 4)) if len(d) == 16 else ""
 
 
-def unique_amount(store: Store, base_kop: int) -> int:
-    """Сума на 1–99 копійок менша за ціну, якої ще немає серед неоплачених платежів на Банку за останні 3 доби."""
+# Вибір суми й запис рахунку — неподільно: інакше два одночасні «Купити» отримали б однакову суму (сервер один)
+checkout_lock = threading.Lock()
+REUSE_AFTER = 86400  # раніше суму неоплаченого рахунку іншому не віддаємо
+DISCOUNTS = range(1, 200)  # на скільки копійок менше за ціну; спершу найменші
+
+
+def _created_ts(p: Row) -> float:
+    return datetime.fromisoformat(str(p["created_at"])).timestamp()
+
+
+def _recent_unpaid(store: Store) -> list[Row]:
     since = datetime.fromtimestamp(time.time() - LOOKBACK, timezone.utc).isoformat()
-    taken = {p["amount_kop"] for p in store.select("payments", [("provider", "eq", "jar"), ("status", "eq", "created"),
-                                                                ("created_at", "gte", since)])}
-    free = [base_kop - k for k in range(1, 100) if base_kop - k not in taken]
-    if not free:
-        raise HTTPException(503, "Забагато неоплачених рахунків. Спробуйте за кілька хвилин.")
-    return secrets.choice(free)
+    return [p for p in store.select("payments", [("provider", "eq", "jar"), ("status", "neq", "success"), ("created_at", "gte", since)])
+            if not p.get("provider_ref")]
+
+
+def own_unpaid(store: Store, user_id: str, kind: str, quantity: int, base_kop: int) -> Row | None:
+    """Власний неоплачений рахунок за ті самі генерації: повторне «Купити» не займає нову суму."""
+    rows = [p for p in _recent_unpaid(store)
+            if p["user_id"] == user_id and p["kind"] == kind and p["quantity"] == quantity and p["status"] == "created"
+            and base_kop - p["amount_kop"] in DISCOUNTS and time.time() - _created_ts(p) < REUSE_AFTER]
+    return max(rows, key=_created_ts) if rows else None
+
+
+def unique_amount(store: Store, base_kop: int) -> int:
+    """Сума, трохи менша за ціну, якої немає серед неоплачених рахунків за 3 доби. Коли вільних не лишилось —
+    найдавніша з тих, що старші за добу: якщо надійде переказ на таку суму, його зіставляє адміністратор."""
+    last: dict[int, float] = {}
+    for p in _recent_unpaid(store):
+        last[p["amount_kop"]] = max(_created_ts(p), last.get(p["amount_kop"], 0))
+    for tier in (DISCOUNTS[:99], DISCOUNTS[99:]):
+        free = [base_kop - k for k in tier if base_kop - k not in last]
+        if free:
+            return secrets.choice(free)
+    oldest = min((base_kop - k for k in DISCOUNTS), key=lambda a: last[a])
+    if time.time() - last[oldest] < REUSE_AFTER:
+        raise HTTPException(503, "Забагато неоплачених рахунків. Спробуйте трохи згодом.")
+    return oldest
 
 
 def pay_url(amount_kop: int, code: str) -> str:
