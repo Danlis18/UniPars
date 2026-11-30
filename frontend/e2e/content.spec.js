@@ -153,12 +153,30 @@ test.describe("Навчальний посібник: завдання, пода
     const doc = page.getByRole("article", { name: "Регенерований звіт" });
     await expect(doc).toBeVisible({ timeout: 20000 });
     await expect(page.getByText(/Збереження й копіювання недоступні/)).toBeVisible();
-    expect(await doc.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Times New Roman");
+    await expect(doc.getByRole("img", { name: "Сторінка 1" })).toBeVisible({ timeout: 20000 });
     expect(await doc.evaluate((el) => getComputedStyle(el).userSelect)).toBe("none");
     // інший користувач цей результат не бачить
     const url = new URL(page.url()).pathname;
     await loginAs(page, request, "Максим", url);
     await expect(page.getByRole("article", { name: "Регенерований звіт" })).toHaveCount(0);
+    await expect(page.getByText("Не знайдено").first()).toBeVisible();
+    // «Розбір до роботи» — окрема вкладка; звіт лежить у профілі біля предмета, видаляє лише власник
+    await loginAs(page, request, "Олена", url);
+    await page.getByRole("tab", { name: "Розбір до роботи" }).click();
+    await expect(page.getByRole("heading", { name: "Запитання на захисті" })).toBeVisible();
+    await page.goto("/u/me?tab=reports");
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expect(page.getByRole("heading", { name: "Бази даних" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("button", { name: /^Видалити звіт/ }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Видалити" }).click();
+    await expect(page.getByText("Ще немає звітів")).toBeVisible();
+    await loginAs(page, request, "Максим", "/u/me");
+    await expect(page.getByRole("tab", { name: "Мої звіти" })).toBeVisible();
+    await page.goto(`/u/${olena.id}`);
+    await expect(page.getByRole("tab", { name: "Роботи" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Мої звіти" })).toHaveCount(0);
     // кабінет: історія оплат
     await loginAs(page, request, "Олена", "/billing");
     await expect(page.getByText("Оплачено").first()).toBeVisible();

@@ -27,7 +27,7 @@ def test_regenerations_queue_limits_concurrent_ai_calls(monkeypatch):
 
     monkeypatch.setattr(factory, "get_provider", lambda: provider)
     svc = regeneration.RegenerationService.__new__(regeneration.RegenerationService)
-    opts = {"style": {"emphasis": ["bold"], "density": "medium", "seed": 1, "heading": "bold"}}
+    opts = {"style": {"emphasis": ["bold"], "density": "medium", "key": 1, "heading": "bold"}}
 
     async def many():
         return await asyncio.gather(*(svc._generate("текст", opts) for _ in range(10)))

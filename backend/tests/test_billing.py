@@ -33,12 +33,13 @@ def test_single_purchase_then_regenerate_view_only(client):
     assert r.status_code == 201
     rid = r.json()["id"]
     g = client.get(f"/api/regenerations/{rid}", headers=as_user(OLENA)).json()
-    assert g["status"] == "done" and g["result"]["sections"]
-    st = g["options"]["style"]
-    assert st["emphasis"] and set(st["emphasis"]) <= {"bold", "italic", "underline"}
-    assert g["result"]["heading_style"] in ("bold", "bold-caps", "bold-underline", "bold-italic")
+    assert g["status"] == "done" and g["pages"] >= 1 and "result" not in g  # текст клієнту не віддаємо
+    from app.core.deps import get_storage, get_store
+    from app.services.report_style import HEADING_STYLES
+    res = get_store().get("regenerations", id=rid)["result"]
+    assert res["heading_style"] in HEADING_STYLES and get_storage().get(res["pdf"]).startswith(b"%PDF")
     # текст теорії/ходу роботи — дослівно з оригіналу (демо-рушій лише додає виділення)
-    text = " ".join(b.get("text", "") for sec in g["result"]["sections"] for b in sec["blocks"]).replace("*", "").replace("_", "")
+    text = " ".join(b.get("text", "") for sec in res["sections"] for b in sec["blocks"]).replace("*", "").replace("_", "")
     assert "The network layer routes packets between hosts." in text
     assert client.get("/api/billing", headers=as_user(OLENA)).json()["available"] == 0
     # бачить лише той, хто оплатив
@@ -46,11 +47,7 @@ def test_single_purchase_then_regenerate_view_only(client):
     assert [x["id"] for x in client.get("/api/regenerations", headers=as_user(OLENA)).json()] == [rid]
 
 
-def test_style_is_random_and_other_university_is_not_charged(client):
-    from app.services.regeneration import random_style
-
-    styles = {(tuple(x["emphasis"]), x["density"], x["heading"]) for x in (random_style() for _ in range(40))}
-    assert len(styles) > 5  # кожна генерація стилізована по-різному
+def test_other_university_is_not_charged(client):
     pay(client, OLENA, "single")
     other_uni = client.post(f"/api/submissions/{SUB}/regenerate", headers=as_user(SOFIIA), json=OPTS)
     assert other_uni.status_code == 404

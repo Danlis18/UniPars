@@ -9,3 +9,5 @@ supabase>=2.6
 pytest>=8.0
 Pillow>=10.4
 pypdf>=5.0
+fpdf2>=2.8
+pypdfium2>=5.0

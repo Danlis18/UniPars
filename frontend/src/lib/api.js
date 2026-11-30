@@ -75,6 +75,13 @@ export async function api(path, { method = "GET", body, query, signal } = {}) {
   return res.json();
 }
 
+// Захищена картинка (сторінка звіту): потрібен токен, тому не <img src> напряму
+export async function apiBlob(path, signal) {
+  const res = await fetch(`${BASE}/api${path}`, { headers: await headers(), signal });
+  if (!res.ok) throw await parseError(res);
+  return res.blob();
+}
+
 // Завантаження файлу з прогресом (XHR підтримує upload.onprogress)
 export async function uploadFile(path, file, onProgress, fields = {}) {
   const h = await headers();

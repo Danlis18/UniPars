@@ -5,7 +5,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from app.api.context import Ctx, ctx
@@ -91,6 +91,17 @@ def my_regenerations(c: Ctx = Depends(ctx)):
 @router.get("/regenerations/{regeneration_id}")
 def regeneration(regeneration_id: str, c: Ctx = Depends(ctx)):
     return RegenerationService(c.store, c.access).get(regeneration_id, get_storage())
+
+
+@router.get("/regenerations/{regeneration_id}/pages/{n}")
+def regeneration_page(regeneration_id: str, n: int, c: Ctx = Depends(ctx)):
+    img = RegenerationService(c.store, c.access).page(regeneration_id, n, get_storage())
+    return Response(img, media_type="image/webp", headers={"Cache-Control": "private, no-store"})
+
+
+@router.delete("/regenerations/{regeneration_id}", status_code=204)
+def delete_regeneration(regeneration_id: str, c: Ctx = Depends(ctx)):
+    RegenerationService(c.store, c.access).delete(regeneration_id, get_storage())
 
 
 # ---------- Повернення коштів (адміністратор платформи) ----------
