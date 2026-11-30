@@ -47,28 +47,33 @@ function UniversitySwitcher({ compact }) {
   );
 }
 
+// Профіль угорі меню: натискання на ім'я відкриває профіль, стрілка — налаштування й вихід
 function ProfileMenu({ compact }) {
   const { me, signOut, membership } = useSession();
   const [open, setOpen] = useState(false);
   const nav = useNavigate();
+  const item = "w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left cursor-pointer hover:bg-sunken";
   return (
-    <div className="relative">
-      <button className={`flex items-center rounded-full hover:bg-sunken ${compact ? "w-[54px] h-[54px] justify-center mx-auto" : "w-full gap-2.5 p-2"}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Меню профілю">
-        <Avatar user={me} size={38} />
-        {!compact && (
-          <span className="min-w-0 flex-1 text-left">
-            <span className="block text-sm font-semibold truncate">{me.display_name}</span>
-            <span className="block text-xs text-muted truncate">{{ student: "Студент", moderator: "Модератор", admin: "Адміністратор" }[membership?.role]}</span>
-          </span>
-        )}
-      </button>
+    <div className="relative shrink-0">
+      <div className={`flex items-center rounded-full ${compact ? "flex-col" : "hover:bg-sunken pr-1"}`}>
+        <NavLink to="/u/me" aria-label={t("nav.profile")} title={compact ? t("nav.profile") : undefined}
+          className={({ isActive }) => `flex items-center min-w-0 rounded-full ${compact ? "p-2" : "flex-1 gap-3 p-1.5"} ${isActive ? "text-primary" : ""}`}>
+          <Avatar user={me} size={40} />
+          {!compact && (
+            <span className="min-w-0 text-left">
+              <span className="block text-sm font-semibold truncate">{me.display_name}</span>
+              <span className="block text-xs text-muted truncate">{t("nav.profile")} · {{ student: "Студент", moderator: "Модератор", admin: "Адміністратор" }[membership?.role]}</span>
+            </span>
+          )}
+        </NavLink>
+        <button type="button" className="icon-btn shrink-0" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" aria-label="Меню профілю"><ChevronDown size={17} /></button>
+      </div>
       {open && (
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div className={`absolute z-40 bottom-full mb-2 w-56 card shadow-xl p-1 text-sm left-0`} role="menu">
-            <button role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left cursor-pointer hover:bg-sunken" onClick={() => { setOpen(false); nav("/u/me"); }}><User size={16} /> {t("nav.profile")}</button>
-            <button role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left cursor-pointer hover:bg-sunken" onClick={() => { setOpen(false); nav("/settings"); }}><Settings size={16} /> {t("nav.settings")}</button>
-            <button role="menuitem" className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left cursor-pointer hover:bg-sunken text-danger" onClick={signOut}><LogOut size={16} /> {t("nav.logout")}</button>
+          <div className="absolute z-40 top-full mt-1 w-56 card shadow-xl p-1 text-sm left-0" role="menu">
+            <button role="menuitem" className={item} onClick={() => { setOpen(false); nav("/settings"); }}><Settings size={16} /> {t("nav.settings")}</button>
+            <button role="menuitem" className={`${item} text-danger`} onClick={signOut}><LogOut size={16} /> {t("nav.logout")}</button>
           </div>
         </>
       )}
@@ -102,16 +107,18 @@ function useNavItems() {
 }
 
 function LeftNav({ compact }) {
-  const items = useNavItems();
+  const short = useMedia("(max-height: 839px)"); // низький екран: усі пункти мають бути видні без прокрутки
+  const items = useNavItems().filter((x) => x.to !== "/u/me"); // профіль — окремим рядком угорі
   return (
     <nav className={`sticky top-0 z-30 h-dvh flex flex-col gap-2 py-3 ${compact ? "items-center px-2" : "px-3"}`} aria-label="Основна навігація">
       <Link to="/" className="px-2 py-1.5 rounded-xl" aria-label="UniPars — на головну"><Logo compact={compact} /></Link>
+      <ProfileMenu compact={compact} />
       <UniversitySwitcher compact={compact} />
-      <ul className="flex flex-col gap-0.5 mt-1">
+      <ul className={`flex-1 min-h-0 overflow-y-auto scrollbar-none flex flex-col gap-0.5 mt-1 ${compact ? "px-1.5 pt-0.5" : ""}`}>
         {items.map(({ to, label, icon: Icon, end, badge, soon }) => (
-          <li key={to}>
+          <li key={to} className="shrink-0">
             <NavLink to={to} end={end} title={compact ? label : undefined} aria-label={badge > 0 ? `${label}, нових: ${badge}` : label}
-              className={({ isActive }) => `relative flex items-center gap-4 rounded-full ${compact ? "p-3" : "px-3 py-2.5"} text-[17px] transition-all hover:bg-sunken active:scale-[0.97] ${isActive ? "font-semibold text-primary bg-gradient-to-r from-teal/15 via-lime/10 to-transparent" : ""}`}>
+              className={({ isActive }) => `relative flex items-center gap-4 rounded-full ${compact ? (short ? "p-2" : "p-3") : `px-3 ${short ? "py-1.5" : "py-2.5"}`} text-[17px] transition-all hover:bg-sunken active:scale-[0.97] ${isActive ? "font-semibold text-primary bg-gradient-to-r from-teal/15 via-lime/10 to-transparent" : ""}`}>
               {({ isActive }) => (
                 <>
                   <Icon size={24} strokeWidth={isActive ? 2.4 : 1.8} />
@@ -124,10 +131,7 @@ function LeftNav({ compact }) {
           </li>
         ))}
       </ul>
-      <div className="mt-auto flex flex-col gap-1">
-        <div className={compact ? "" : "-ml-2"}><AgentMascot compact={compact} /></div>
-        <ProfileMenu compact={compact} />
-      </div>
+      <div className={`shrink-0 ${compact ? "" : "-ml-2"}`}><AgentMascot compact={compact || short} /></div>
     </nav>
   );
 }
