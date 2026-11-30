@@ -6,13 +6,14 @@ import { api } from "../../lib/api.js";
 
 // Публічні сторінки (доступні без входу): потрібні для Google OAuth і для користувачів.
 const UPDATED = "15 листопада 2026";
-const PRIVACY_UPDATED = "24 листопада 2026";
+const PRIVACY_UPDATED = "30 листопада 2026";
 const OFFER_UPDATED = "24 листопада 2026";
 const CONTACT = (import.meta.env.VITE_SUPPORT_EMAIL || "").trim();
 
 function Contact() {
-  return CONTACT
-    ? <a className="text-primary hover:underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>
+  const email = useLegalConfig().data?.legal?.email || CONTACT; // та сама пошта, що в оферті (SUPPORT_EMAIL сервера)
+  return email
+    ? <a className="text-primary hover:underline" href={`mailto:${email}`}>{email}</a>
     : <span>адресу підтримки UniPars</span>;
 }
 
@@ -60,7 +61,8 @@ function Privacy() {
       <ul>
         <li><b>Supabase</b> — база даних, автентифікація та зберігання файлів;</li>
         <li><b>Railway</b> — хостинг сайту й сервера;</li>
-        <li><b>Google (Gmail)</b> — надсилання службових листів: код підтвердження, відновлення пароля;</li>
+        <li><b>Resend</b> — надсилання службових листів: код підтвердження, відновлення пароля;</li>
+        <li><b>Cloudflare</b> — домен, DNS і пересилання листів, надісланих у підтримку;</li>
         <li><b>Google</b> — вхід через Google, якщо ви його обрали;</li>
         <li><b>monobank (АТ «Універсал Банк»)</b> — приймання оплат карткою;</li>
         <li><b>Anthropic</b> — AI-помічник і регенерація прикладів оформлення: лише текст, потрібний для обробки вашого запиту.</li>
@@ -207,7 +209,7 @@ function Offer() {
       {cfg.data?.payment_provider === "jar" ? (
         <ul>
           <li>Оплата — переказом на картку monobank «Банки» Виконавця (АТ «Універсал Банк») з карти будь-якого банку. Дані вашої картки обробляє ваш банк; UniPars їх не отримує й не зберігає.</li>
-          <li>Перед переказом UniPars показує номер картки, суму й код оплати. Сума на кілька копійок менша за ціну й унікальна для кожного рахунку — за нею (або за кодом у коментарі) оплата зараховується автоматично, зазвичай протягом хвилини.</li>
+          <li>Перед переказом UniPars показує номер картки, суму й код оплати. Сума трохи менша за ціну й унікальна для кожного рахунку — за нею (або за кодом у коментарі) оплата зараховується автоматично, зазвичай протягом хвилини.</li>
           <li>Якщо переказано іншу суму, напишіть на <Mail /> — зарахуємо вручну або повернемо кошти.</li>
           <li>Історія оплат є в розділі «Генерації».</li>
         </ul>
@@ -267,8 +269,10 @@ const TITLES = { terms: "Умови користування", privacy: "Пол�
 
 export default function LegalPage({ kind }) {
   useEffect(() => {
+    const before = document.title;
     document.title = `${TITLES[kind] || TITLES.privacy} — UniPars`;
     window.scrollTo(0, 0);
+    return () => { document.title = before; };
   }, [kind]);
   return (
     <div className="min-h-dvh bg-bg">
