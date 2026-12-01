@@ -172,19 +172,20 @@ export function FilePicker({ file, onChange, maxMb = 25 }) {
 export function SubmitDialog({ task, open, onClose }) {
   const [file, setFile] = useState(null);
   const [comment, setComment] = useState("");
+  const [description, setDescription] = useState("");
   const [anonymous, setAnonymous] = useState(false);
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState(null);
   const qc = useQueryClient();
   const toast = useToast();
-  const close = () => { if (progress === null) { setFile(null); setComment(""); setError(null); onClose(); } };
+  const close = () => { if (progress === null) { setFile(null); setComment(""); setDescription(""); setError(null); onClose(); } };
   const send = async (e) => {
     e.preventDefault();
     if (!file) return setError("Оберіть файл");
     setError(null);
     setProgress(0);
     try {
-      await uploadFile(`/tasks/${task.id}/submissions`, file, setProgress, { comment: comment.trim(), anonymous: anonymous ? "true" : null });
+      await uploadFile(`/tasks/${task.id}/submissions`, file, setProgress, { comment: comment.trim(), description: description.trim(), anonymous: anonymous ? "true" : null });
       qc.invalidateQueries({ queryKey: ["task", task.id] });
       qc.invalidateQueries({ queryKey: ["my-submissions"] });
       qc.invalidateQueries({ queryKey: ["tasks"] });
@@ -192,6 +193,7 @@ export function SubmitDialog({ task, open, onClose }) {
       setProgress(null);
       setFile(null);
       setComment("");
+      setDescription("");
       setAnonymous(false);
       onClose();
     } catch (err) {
@@ -207,6 +209,12 @@ export function SubmitDialog({ task, open, onClose }) {
           <div className="font-semibold break-words">{taskFullTitle(task)}</div>
         </div>
         <FilePicker file={file} onChange={(f) => { setFile(f); setError(null); }} />
+        <div>
+          <label className="label" htmlFor="sub-desc">Опис: що зробити і як здавати{task.description ? " (необов'язково)" : ""}</label>
+          <textarea id="sub-desc" className="textarea min-h-[132px]" maxLength={8000} value={description} onChange={(e) => setDescription(e.target.value)}
+            placeholder={"Завдання: …\nЯк виконувати: …\nЯк здавати: куди надіслати, у якому форматі, що питають на захисті"} aria-describedby="sub-desc-h" />
+          <p id="sub-desc-h" className="mt-1 text-xs text-muted">{task.description ? "Побачать усі біля вашого прикладу." : "Умови до цього завдання ще немає. Після схвалення ваш опис допоможе всім."}</p>
+        </div>
         <div>
           <label className="label" htmlFor="sub-comment">Коментар для модератора (необов'язково)</label>
           <textarea id="sub-comment" className="textarea min-h-[80px]" maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)}

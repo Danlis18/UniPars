@@ -188,3 +188,55 @@ def test_cyrillic_file_names_get_ascii_storage_keys(client):
     assert row["storage_path"].isascii() and row["storage_path"].endswith(".pdf")
     dl = client.get(client.get(f"/api/submissions/{r.json()['id']}/link?download=true", headers=as_user(OLENA)).json()["url"])
     assert "Звіт" in dl.headers["content-disposition"] or "%D0%97" in dl.headers["content-disposition"]
+
+# ---------- Опис роботи від студента (міграція 20) ----------
+def describe(client, text, user=OLENA):
+    return client.post(f"/api/tasks/{DB1}/submissions", headers=as_user(user),
+                       files={"file": ("r.pdf", PDF, "application/pdf")}, data={"description": text})
+
+
+def approve(client, sid, **body):
+    return client.post(f"/api/moderation/submissions/{sid}", headers=as_user(IRYNA), json={"action": "approve", **body})
+
+
+def condition(client):
+    return client.get(f"/api/tasks/{DB1}", headers=as_user(MAKSYM)).json()["description"]
+
+
+def clear_condition():
+    from app.core.deps import get_store
+    get_store().update("tasks", {"id": DB1}, {"description": " "})
+
+
+def test_description_is_published_only_after_approval(client):
+    r = describe(client, "  Як здавати: надіслати в Moodle.  ")
+    assert r.status_code == 201 and r.json()["description"] == "Як здавати: надіслати в Moodle."
+    ex = lambda: [e["description"] for e in client.get(f"/api/tasks/{DB1}", headers=as_user(MAKSYM)).json()["examples"]]
+    assert "Як здавати: надіслати в Moodle." not in ex()
+    assert approve(client, r.json()["id"]).status_code == 200
+    assert "Як здавати: надіслати в Moodle." in ex()
+
+
+def test_description_becomes_the_condition_only_if_there_is_none(client):
+    before = condition(client)
+    assert before.strip()
+    approve(client, describe(client, "чужий опис").json()["id"], use_as_condition=True)
+    assert condition(client) == before  # умову викладача не перезаписуємо
+    clear_condition()
+    approve(client, describe(client, "без дозволу").json()["id"])
+    assert not condition(client).strip()
+    approve(client, describe(client, "новий опис").json()["id"], use_as_condition=True)
+    assert condition(client) == "новий опис"
+
+
+def test_rejected_description_never_becomes_the_condition(client):
+    clear_condition()
+    sid = describe(client, "опис").json()["id"]
+    client.post(f"/api/moderation/submissions/{sid}", headers=as_user(IRYNA), json={"action": "reject", "note": "ні", "use_as_condition": True})
+    assert not condition(client).strip()
+
+
+def test_description_limits(client):
+    assert describe(client, "я" * 8001).status_code == 400
+    assert describe(client, "я" * 8000).status_code == 201
+    assert describe(client, "").json()["description"] == ""

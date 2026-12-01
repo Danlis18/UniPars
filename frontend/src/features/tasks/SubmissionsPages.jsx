@@ -58,6 +58,7 @@ export function MySubmissionsPage() {
               <FileRow file={s} linkPath={`/submissions/${s.id}/link`}>
                 <span className="block text-xs text-muted mt-0.5">Надіслано {timeAgo(s.created_at)}{s.status === "approved" && s.download_count ? ` · завантажень: ${s.download_count}` : ""}</span>
               </FileRow>
+              {s.description && <details className="text-sm"><summary className="cursor-pointer text-xs font-semibold text-primary py-1">Ваш опис</summary><p className="mt-1 whitespace-pre-wrap break-words text-muted">{s.description}</p></details>}
               {s.comment && <p className="text-xs text-muted break-words">Ваш коментар: {s.comment}</p>}
               {s.status === "rejected" && s.review_note && (
                 <div className="rounded-xl bg-danger/10 text-danger text-sm px-3 py-2 break-words"><b>Причина:</b> {s.review_note}</div>
@@ -78,11 +79,13 @@ function ReviewCard({ s, onDone }) {
   const toast = useToast();
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
+  const canBeCondition = Boolean(s.description && s.task && !s.task.description?.trim() && s.status !== "approved");
+  const [asCondition, setAsCondition] = useState(true);
   const [busy, setBusy] = useState(false);
   const act = async (action) => {
     setBusy(true);
     try {
-      await api(`/moderation/submissions/${s.id}`, { method: "POST", body: { action, note: action === "reject" ? note : undefined } });
+      await api(`/moderation/submissions/${s.id}`, { method: "POST", body: { action, note: action === "reject" ? note : undefined, use_as_condition: action === "approve" && canBeCondition && asCondition } });
       toast(action === "approve" ? "Роботу опубліковано біля завдання" : "Роботу відхилено, автор побачить причину");
       onDone();
     } catch (e) { toast(e.message, "error"); }
@@ -99,6 +102,18 @@ function ReviewCard({ s, onDone }) {
       </div>
       <TaskRef s={s} />
       <FileRow file={s} linkPath={`/submissions/${s.id}/link`} />
+      {s.description && (
+        <div className="rounded-xl border border-line px-3 py-2 text-sm space-y-2">
+          <div className="text-xs font-semibold text-muted">Опис від автора: що зробити і як здавати</div>
+          <div className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words">{s.description}</div>
+          {canBeCondition && (
+            <label className="flex items-center gap-2 py-1 cursor-pointer">
+              <input type="checkbox" className="w-4 h-4 accent-[rgb(var(--primary))]" checked={asCondition} onChange={(e) => setAsCondition(e.target.checked)} />
+              Зробити умовою завдання (її ще немає)
+            </label>
+          )}
+        </div>
+      )}
       {s.comment && <p className="text-sm rounded-xl bg-sunken px-3 py-2 break-words"><span className="text-muted">Коментар автора:</span> {s.comment}</p>}
       {s.status === "rejected" && s.review_note && <p className="text-xs text-danger break-words">Причина: {s.review_note}</p>}
       {rejecting ? (

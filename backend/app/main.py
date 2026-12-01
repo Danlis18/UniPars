@@ -116,7 +116,8 @@ def _deep_health() -> dict:
                             ("submissions.is_anonymous", "submissions", "is_anonymous"),
                             ("credit_ledger.pool", "credit_ledger", "pool"),
                             ("subscriptions.canceled_at", "subscriptions", "canceled_at"),
-                            ("payments.provider_ref", "payments", "provider_ref")):
+                            ("payments.provider_ref", "payments", "provider_ref"),
+                            ("submissions.description", "submissions", "description")):
         try:
             get_store().count(table, [(col, "is_null", False)])
             schema[key] = "ok"
