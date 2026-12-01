@@ -117,7 +117,7 @@ function Chat({ id }) {
                 </div>
               )}
               <div className={`flex ${m.from_me ? "justify-end" : "justify-start"} ${grouped ? "" : "pt-1.5"}`}>
-                <div className={`max-w-[78%] px-3.5 py-2 text-[15px] leading-snug whitespace-pre-wrap break-words page-in ${m.from_me
+                <div className={`max-w-[78%] px-3.5 py-2 text-[15px] leading-snug whitespace-pre-wrap break-words bubble-in ${m.from_me
                   ? "text-[#0b2a1f] rounded-2xl rounded-br-md bg-[linear-gradient(120deg,rgb(var(--glow)),rgb(var(--lime)))]"
                   : "bg-surface border border-line rounded-2xl rounded-bl-md"} ${m.pending ? "opacity-60" : ""}`}
                   title={new Date(m.created_at).toLocaleString("uk-UA")}>
@@ -140,7 +140,7 @@ function Chat({ id }) {
             <textarea id="dm-input" rows={1} className="textarea rounded-2xl min-h-[44px] max-h-40" value={text} maxLength={4000}
               onChange={(e) => { setText(e.target.value); e.target.style.height = "auto"; e.target.style.height = e.target.scrollHeight + "px"; }}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form.requestSubmit(); } }}
-              placeholder="Повідомлення… (Shift+Enter — новий рядок)" autoFocus />
+              placeholder="Повідомлення…" autoFocus />
             <button className="btn-accent h-11 w-11 p-0 shrink-0" disabled={!text.trim()} aria-label="Надіслати"><Send size={17} /></button>
           </form>
         ) : (

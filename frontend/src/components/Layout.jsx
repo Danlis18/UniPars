@@ -203,12 +203,12 @@ function MobileBar() {
     { to: "/u/me", icon: User, label: t("nav.profile") },
   ];
   return (
-    <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-5 pb-[env(safe-area-inset-bottom)]" aria-label="Нижня навігація">
+    <nav className="dock md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-line grid grid-cols-5 pb-[env(safe-area-inset-bottom)]" aria-label="Нижня навігація">
       {items.map(({ to, icon: Icon, label, end }) => (
-        <NavLink key={to} to={to} end={end} className={({ isActive }) => `min-w-0 h-[60px] flex flex-col items-center justify-center gap-1 text-[11px] leading-none active:opacity-60 ${isActive ? "text-primary font-semibold" : "text-muted"}`}>
+        <NavLink key={to} to={to} end={end} className={({ isActive }) => `${isActive ? "active " : ""}min-w-0 h-[60px] flex flex-col items-center justify-center gap-1 text-[11px] leading-none active:opacity-60 ${isActive ? "text-primary font-semibold" : "text-muted"}`}>
           {({ isActive }) => (
             <>
-              <span className={`w-12 h-7 rounded-full grid place-items-center transition-colors ${isActive ? "bg-primary/15" : ""}`}><Icon size={21} strokeWidth={isActive ? 2.3 : 1.9} aria-hidden /></span>
+              <span className={"dock-ic w-12 h-7 rounded-full grid place-items-center"}><Icon size={21} strokeWidth={isActive ? 2.3 : 1.9} aria-hidden /></span>
               <span className="max-w-full truncate">{label}</span>
             </>
           )}
